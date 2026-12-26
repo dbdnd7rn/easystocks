@@ -1,0 +1,56 @@
+import { InstrumentSans_400Regular } from '@expo-google-fonts/instrument-sans/400Regular';
+import { InstrumentSans_500Medium } from '@expo-google-fonts/instrument-sans/500Medium';
+import { InstrumentSans_600SemiBold } from '@expo-google-fonts/instrument-sans/600SemiBold';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { APP_NAME } from './config';
+import { Routes } from './nav';
+import Amount from './screens/Amount';
+import Auth from './screens/Auth';
+import Info from './screens/Info';
+import Main from './screens/Main';
+import StockScreen from './screens/Stock';
+import { StoreProvider, useStore } from './store';
+import { C, NATIVE } from './theme';
+import { Frame } from './ui';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+const Stack = createNativeStackNavigator<Routes>();
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.white } };
+
+function Root() {
+  const { ready } = useStore();
+  const [fonts, fontError] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold });
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const go = ready && (fonts || !!fontError) && !!size;
+  useEffect(() => { if (go) SplashScreen.hideAsync().catch(() => {}); }, [go]);
+  // On a computer the app sits in a phone-sized column.
+  return (
+    <View style={{ flex: 1, backgroundColor: NATIVE ? C.black : '#D9D6D1', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[{ flex: 1, width: '100%', backgroundColor: C.black, overflow: 'hidden' }, !NATIVE && { maxWidth: 440 }]}
+        onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setSize((s) => (s && s.w === w && s.h === h ? s : { w, h })); }}>
+        {go && size && (
+          <Frame.Provider value={size}>
+            <NavigationContainer theme={theme} documentTitle={{ formatter: () => APP_NAME }}>
+              <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }}>
+                <Stack.Screen name="Auth" component={Auth} options={{ animation: 'none', gestureEnabled: false }} />
+                <Stack.Screen name="Main" component={Main} options={{ animation: 'none', gestureEnabled: false }} />
+                <Stack.Screen name="Stock" component={StockScreen} />
+                <Stack.Screen name="Amount" component={Amount} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="Info" component={Info} />
+              </Stack.Navigator>
+            </NavigationContainer>
+          </Frame.Provider>
+        )}
+      </View>
+    </View>
+  );
+}
+export default function App() {
+  return <SafeAreaProvider><StoreProvider><Root /></StoreProvider></SafeAreaProvider>;
+}
