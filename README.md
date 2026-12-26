@@ -11,20 +11,29 @@ A React Native (Expo) demo app for buying slices of US shares from $1.
 
 `npx expo start --web` opens it in a browser.
 
+## What's inside
+
+Login and sign up, ID check (demo), PIN, 50 companies and funds, buy and sell from $1, add and withdraw, automatic buys, price alerts, goals, insights, statements, receipts, notifications, 10 lessons with quizzes, a word list, a help centre, draft terms, and English or Chichewa.
+
 ## Where things are
 
 | File | What it holds |
 |---|---|
-| `src/config.ts` | App name, tagline, exchange rate, fee, smallest order, payment methods |
+| `src/config.ts` | App name, exchange rate, fee, smallest order, payment methods, support contact |
 | `src/theme.ts` | Colours and fonts |
-| `src/market.ts` | Companies and the simulated prices |
-| `src/account.ts` | Buying, selling, adding, withdrawing, gain or loss |
-| `src/info.ts` | Lessons and the fees and safety page |
-| `src/ui.tsx` | Buttons, charts, the black curve, icons |
+| `src/market.ts` | Companies, simulated prices, US market hours |
+| `src/account.ts` | Buying, selling, automatic buys, alerts, statements, insights |
+| `src/info.ts` | Lessons, quizzes, word list, help answers, terms, risks, privacy |
+| `src/lang.ts` | Chichewa. **First draft: have a fluent speaker check it** |
+| `src/ui.tsx` | Buttons, charts, the black curve, icons, forms |
 | `src/screens/` | One file per screen |
 
 ## Going live later
 
+- The terms, risks and privacy pages are drafts. A lawyer in Malawi has to check them.
+- The ID check collects nothing. The live app needs a real identity check service.
+- The PIN is only lightly scrambled on the device. Keep it in secure storage (`expo-secure-store`) and check it on the server.
+- Automatic buys and price alerts only run while the app is open. The live app needs a server for them.
 - Login is a stand-in: it accepts anything and checks nothing. Real accounts need a server.
 - Swap `priceAt()` and `history()` in `src/market.ts` for the broker's market data.
 - Move `buy()`, `sell()`, `add()` and `withdraw()` from `src/account.ts` to your own server, which talks to the broker and the payment provider. **Never put broker API keys in the app**: anyone can pull them out of it.

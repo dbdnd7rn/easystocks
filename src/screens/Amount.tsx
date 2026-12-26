@@ -3,14 +3,15 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { add, buy, feeFor, holdingCents, quoteBuy, Result, sell, toCents, toMwk, Tx, withdraw } from '../account';
+import { add, buy, feeFor, holdingCents, quoteBuy, Result, scramble, sell, toCents, toMwk, Tx, withdraw } from '../account';
 import { FEE, MIN_CENTS, PAY_METHODS, RATE } from '../config';
 import { Cur, group, money, mwk, price, shares, usd } from '../format';
+import { tr } from '../lang';
 import { priceAt, stock } from '../market';
 import { Routes, useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C, ms } from '../theme';
-import { cheer, Cover, CURVE, Fact, Icon, IconBtn, Link, MorphButton, move, Pill, T, tap, useBottom, useFrame, useTop } from '../ui';
+import { cheer, Cover, CURVE, Fact, Icon, IconBtn, Link, MorphButton, move, Page, Pill, PinPad, T, tap, useBottom, useFrame, useTop } from '../ui';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'x'];
 
@@ -28,6 +29,8 @@ export default function Amount() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [tx, setTx] = useState<Tx | null>(null);
+  const [ask, setAsk] = useState(false);
+  const tries = useRef(0);
 
   const s = sym ? stock(sym) : null;
   const p = sym ? priceAt(sym, now) : 0;
@@ -38,7 +41,7 @@ export default function Amount() {
   const cents = all && mode === 'sell' ? worth : typed;
   const fee = cashMode ? 0 : feeFor(cents);
 
-  const title = mode === 'buy' ? `Buy ${s!.name}` : mode === 'sell' ? `Sell ${s!.name}` : mode === 'add' ? 'Add money' : 'Withdraw';
+  const title = mode === 'buy' ? tr('Buy {x}', s!.name) : mode === 'sell' ? tr('Sell {x}', s!.name) : mode === 'add' ? 'Add money' : 'Withdraw';
   const have = mode === 'buy' ? `${money(a.cash, cur)} cash` : mode === 'sell' ? `${money(worth, cur)} owned` : mode === 'withdraw' ? `${money(a.cash, cur)} cash` : `$1 is ${mwk(100)}`;
   const problem = !cents ? '' : cents > max ? (mode === 'buy' ? 'Not enough cash for this' : mode === 'add' ? 'The demo limit is $100,000' : mode === 'sell' ? "That's more than you own" : "That's more than your cash")
     : cents < MIN_CENTS && !all ? `The smallest amount is $1 (${mwk(100)})` : '';
@@ -93,6 +96,22 @@ export default function Amount() {
   const verb = mode === 'buy' ? 'Buy' : mode === 'sell' ? 'Sell' : mode === 'add' ? 'Add' : 'Withdraw';
   const small = h < 700;
 
+  if (mode === 'withdraw' && !a.verified) return (
+    <Page title="Verify your identity first" onBack={() => nav.goBack()} foot={<MorphButton label="Verify now" onPress={() => nav.replace('Verify')} />}>
+      <T>Before money leaves an account, we have to know it is going to its owner. It takes about a minute, and the demo does not collect any ID.</T>
+    </Page>
+  );
+  if (ask) return (
+    <View style={{ flex: 1, backgroundColor: C.black, paddingTop: top + 8, paddingBottom: bottom, paddingHorizontal: 20 }}>
+      <StatusBar style="light" /><IconBtn dark name="close" label="Close" onPress={() => setAsk(false)} />
+      <PinPad title="Enter your PIN" sub={`${title}, ${usd(cents)}`} onFull={(v) => {
+        if (scramble(v) === a.pin) { setAsk(false); confirm(); return; }
+        tries.current += 1;
+        if (tries.current >= 5) { nav.reset({ index: 0, routes: [{ name: 'Auth' }] }); return; }
+        return `Wrong PIN. ${5 - tries.current} ${tries.current === 4 ? 'try' : 'tries'} left`;
+      }} />
+    </View>
+  );
   if (step === 'done' && tx) {
     const own = sym ? a.holdings[sym]?.shares : 0;
     return (
@@ -101,7 +120,7 @@ export default function Amount() {
         <Animated.View style={{ flex: 1, justifyContent: 'center', opacity: done, transform: [{ translateY: done.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}>
           <View style={st.tick}><Icon name="check" size={34} color={C.black} sw={2.4} /></View>
           <T size={36} w="m" color={C.white} style={{ marginTop: 24 }}>
-            {mode === 'buy' ? `You own a slice of ${s!.name}` : mode === 'sell' ? `Sold ${usd(tx.cents)} of ${s!.name}` : mode === 'add' ? `${usd(tx.cents)} added` : `${usd(tx.cents)} on its way`}
+            {mode === 'buy' ? tr('You own a slice of {x}', s!.name) : mode === 'sell' ? `Sold ${usd(tx.cents)} of ${s!.name}` : mode === 'add' ? `${usd(tx.cents)} added` : `${usd(tx.cents)} on its way`}
           </T>
           <T color={C.muteOnBlack} style={{ marginTop: 10 }}>
             {mode === 'buy' ? `${shares(tx.shares!)} shares at ${price(tx.price!)}. You now have ${shares(own ?? 0)} in total.` : mode === 'sell' ? `${usd(tx.cents - tx.fee)} went to your cash after the ${usd(tx.fee)} fee.`
@@ -109,6 +128,7 @@ export default function Amount() {
           </T>
           <T size={13} color={C.muteOnBlack} style={{ marginTop: 18 }}>Virtual money. Nothing real was moved.</T>
         </Animated.View>
+        <View style={{ alignItems: 'center', marginBottom: 20 }}><Link label="See receipt" color={C.white} onPress={() => nav.replace('Receipt', { id: tx.id })} /></View>
         <MorphButton light label="Done" onPress={() => nav.popToTop()} />
       </View>
     );
@@ -162,7 +182,7 @@ export default function Amount() {
             <T size={13} color={err ? C.down : C.mute} style={{ marginTop: 6, marginBottom: 16 }}>
               {err || (cashMode ? 'Virtual money. No real payment is made, and the rate is a sample.' : 'Virtual money. Shares can fall as well as rise, and the price may move slightly before you confirm.')}
             </T>
-            <MorphButton label={`${verb} ${usd(cents)}`} busy={busy} onPress={confirm} />
+            <MorphButton label={tr(`${verb} {x}`, usd(cents))} busy={busy} onPress={() => (a.pin ? setAsk(true) : confirm())} />
           </ScrollView>
         </Animated.View>
       )}

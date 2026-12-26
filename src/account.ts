@@ -1,27 +1,41 @@
 /** Account maths. Cash is always whole US cents, so nothing is lost to rounding. */
 import { FEE, MIN_CENTS, RATE, DEMO_NAME } from './config';
-import { DAY, priceAt } from './market';
+import { price as fmt, usd } from './format';
+import { DAY, priceAt, stock } from './market';
 
 export type Tx = {
   id: string; t: number; kind: 'buy' | 'sell' | 'add' | 'withdraw';
-  cents: number; fee: number; sym?: string; shares?: number; price?: number; method?: string;
+  cents: number; fee: number; sym?: string; shares?: number; price?: number; method?: string; auto?: boolean;
 };
 export type Holding = { shares: number; cost: number };
-export type Account = { name: string; cash: number; holdings: Record<string, Holding>; txs: Tx[]; watch: string[] };
+export type Plan = { id: string; sym: string; cents: number; every: 'week' | 'month'; next: number; on: boolean };
+export type Alert = { id: string; sym: string; dir: 'above' | 'below'; price: number };
+export type Goal = { id: string; name: string; cents: number; by: number };
+export type Note = { id: string; t: number; title: string; body: string; sym?: string; read: boolean };
+export type Account = {
+  name: string; cash: number; holdings: Record<string, Holding>; txs: Tx[]; watch: string[];
+  plans: Plan[]; alerts: Alert[]; goals: Goal[]; notes: Note[]; lessons: string[]; verified: boolean; pin: string | null;
+};
 export type Result = { ok: true; account: Account; tx: Tx } | { ok: false; why: string };
 
 const SHARE_UNIT = 1e6; // shares are kept to 6 decimals
 export const feeFor = (cents: number) => Math.max(1, Math.round(cents * FEE));
 export const toCents = (mwk: number) => Math.floor((mwk / RATE) * 100 + 1e-9);
 export const toMwk = (cents: number) => Math.round((cents / 100) * RATE);
-export const newAccount = (name: string): Account => ({ name, cash: 0, holdings: {}, txs: [], watch: ['VOO'] });
+export const newAccount = (name: string): Account => ({
+  name, cash: 0, holdings: {}, txs: [], watch: ['VOO'], plans: [], alerts: [], goals: [], notes: [], lessons: [], verified: false, pin: null,
+});
+/** Accounts saved by an older version of the app get the new fields. */
+export const upgrade = (a: Partial<Account> | null): Account | null =>
+  a ? { ...newAccount(a.name ?? ''), verified: (a.txs?.length ?? 0) > 0 && a.verified === undefined, ...a } : null;
 
 export const holdingCents = (h: Holding, price: number) => Math.round(h.shares * price * 100);
 
 let n = 0;
 const make = (t: number, x: Omit<Tx, 'id' | 't'>): Tx => ({ id: `${t}-${n++}`, t, ...x });
+export const uid = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 const push = (a: Account, tx: Tx, patch: Partial<Account>): Result =>
-  ({ ok: true, tx, account: { ...a, ...patch, txs: [tx, ...a.txs] } });
+  ({ ok: true, tx, account: { ...a, ...patch, txs: [tx, ...a.txs].sort((p, q) => q.t - p.t) } });
 
 export function quoteBuy(cents: number, price: number) {
   const fee = feeFor(cents);
@@ -69,8 +83,8 @@ export const sharesCents = (a: Account, t: number) =>
   Object.entries(a.holdings).reduce((s, [sym, h]) => s + holdingCents(h, priceAt(sym, t)), 0);
 export const netAdded = (a: Account) => a.txs.reduce((s, x) => s + (x.kind === 'add' ? x.cents : x.kind === 'withdraw' ? -x.cents : 0), 0);
 
-/** Gain or loss at any past moment, replayed from the transactions. Deposits don't count as growth. */
-export function gainAt(a: Account, t: number) {
+/** Cash, shares and money added at any past moment, replayed from the transactions. */
+export function stateAt(a: Account, t: number) {
   let cash = 0, added = 0;
   const own: Record<string, number> = {};
   for (const x of a.txs) {
@@ -80,7 +94,77 @@ export function gainAt(a: Account, t: number) {
     if (x.kind === 'buy') { cash -= x.cents; own[x.sym!] = (own[x.sym!] ?? 0) + x.shares!; }
     if (x.kind === 'sell') { cash += x.cents - x.fee; own[x.sym!] = (own[x.sym!] ?? 0) - x.shares!; }
   }
-  return cash - added + Object.entries(own).reduce((s, [sym, q]) => s + Math.round(q * priceAt(sym, t) * 100), 0);
+  const held = Object.entries(own).reduce((s, [sym, q]) => s + Math.round(q * priceAt(sym, t) * 100), 0);
+  return { cash, held, added, total: cash + held };
+}
+/** Deposits don't count as growth. */
+export const gainAt = (a: Account, t: number) => { const s = stateAt(a, t); return s.total - s.added; };
+
+/* ---------- things that happen by themselves ---------- */
+export const note = (a: Account, t: number, title: string, body: string, sym?: string): Account =>
+  ({ ...a, notes: [{ id: uid(), t, title, body, sym, read: false }, ...a.notes].sort((p, q) => q.t - p.t).slice(0, 60) });
+
+export function nextDate(t: number, every: Plan['every']) {
+  if (every === 'week') return t + 7 * DAY;
+  const d = new Date(t), day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + 1);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d.getTime();
+}
+/** Runs every automatic buy and price alert that is due. Returns the same object when nothing happened. */
+export function runDue(a: Account, now: number): Account {
+  let acc = a;
+  for (const p of a.plans) {
+    if (!p.on) continue;
+    let next = p.next;
+    for (let i = 0; next <= now && i < 60; i++) {
+      const r = buy(acc, p.sym, p.cents, next), name = stock(p.sym).name;
+      if (r.ok) {
+        r.tx.auto = true;
+        acc = note(r.account, next, `Bought ${usd(p.cents)} of ${name}`, 'Your automatic buy went through.', p.sym);
+      } else acc = note(acc, next, `Automatic buy of ${name} skipped`, 'There was not enough cash. Add money before the next one.', p.sym);
+      next = nextDate(next, p.every);
+    }
+    if (next !== p.next) acc = { ...acc, plans: acc.plans.map((x) => (x.id === p.id ? { ...x, next } : x)) };
+  }
+  for (const x of a.alerts) {
+    const v = priceAt(x.sym, now);
+    if (x.dir === 'above' ? v >= x.price : v <= x.price) {
+      acc = note(acc, now, `${stock(x.sym).name} is ${x.dir} ${fmt(x.price)}`, `The price is now ${fmt(v)}.`, x.sym);
+      acc = { ...acc, alerts: acc.alerts.filter((y) => y.id !== x.id) };
+    }
+  }
+  return acc;
+}
+export const MAX_ALERTS = 20;
+
+/** Lightly scrambled so the PIN isn't stored in plain sight. The live app must keep it in the phone's secure storage. */
+export const scramble = (pin: string) => { let h = 5381; for (const c of `es:${pin}`) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+
+/** Totals for one calendar month. */
+export function statement(a: Account, year: number, month: number, now: number) {
+  const from = new Date(year, month, 1).getTime(), to = Math.min(new Date(year, month + 1, 1).getTime() - 1, now);
+  const txs = a.txs.filter((x) => x.t >= from && x.t <= to);
+  const sum = (k: Tx['kind']) => txs.filter((x) => x.kind === k).reduce((s, x) => s + x.cents, 0);
+  const open = stateAt(a, from - 1), close = stateAt(a, to);
+  const added = sum('add'), withdrawn = sum('withdraw');
+  return { from, to, txs, added, withdrawn, bought: sum('buy'), sold: sum('sell'), fees: txs.reduce((s, x) => s + x.fee, 0), open, close, change: close.total - open.total - added + withdrawn };
+}
+export function insights(a: Account, t: number) {
+  const held = Object.entries(a.holdings).map(([sym, h]) => { const worth = holdingCents(h, priceAt(sym, t)); return { sym, worth, gain: worth - h.cost, pct: h.cost ? worth / h.cost - 1 : 0 }; }).sort((p, q) => q.worth - p.worth);
+  const total = held.reduce((s, x) => s + x.worth, 0);
+  const by: Record<string, number> = {};
+  for (const x of held) { const k = stock(x.sym).sector; by[k] = (by[k] ?? 0) + x.worth; }
+  const sectors = Object.entries(by).map(([name, worth]) => ({ name, worth, share: total ? worth / total : 0 })).sort((p, q) => q.worth - p.worth);
+  const ranked = [...held].sort((p, q) => q.pct - p.pct);
+  return { held, total, sectors, best: ranked[0], worst: ranked[ranked.length - 1], fees: a.txs.reduce((s, x) => s + x.fee, 0), trades: a.txs.filter((x) => x.sym).length };
+}
+/** What regular saving could become at a yearly rate. An example, never a promise. */
+export function grow(startCents: number, monthly: number, years: number, rate: number) {
+  const m = Math.pow(1 + rate, 1 / 12) - 1;
+  let v = startCents;
+  for (let i = 0; i < years * 12; i++) v = v * (1 + m) + monthly;
+  return Math.round(v);
 }
 
 /** A lived-in sample account for showing the app. */
@@ -97,5 +181,10 @@ export function sampleAccount(now: number): Account {
   go(buy(a, 'VOO', 2000, at(9.4)));
   go(buy(a, 'NKE', 500, at(4.3)));
   go(sell(a, 'AAPL', 400, false, at(1.2)));
-  return { ...a, watch: ['VOO', 'MSFT'] };
+  a = { ...a, watch: ['VOO', 'MSFT', 'TM'], verified: true, lessons: ['share'] };
+  a = { ...a, plans: [{ id: uid(), sym: 'VOO', cents: 500, every: 'month', next: nextDate(at(9.4), 'month'), on: true }] };
+  const by = new Date(now); by.setMonth(by.getMonth() + 9);
+  a = { ...a, goals: [{ id: uid(), name: 'School fees', cents: 25000, by: by.getTime() }] };
+  a = note(a, at(44), 'Welcome to EasyStocks', 'This is a sample account with virtual money. Try anything you like.');
+  return note(a, at(1.2), 'Sold $4.00 of Apple', 'The money is in your cash, ready to use.', 'AAPL');
 }

@@ -13,6 +13,19 @@ import { Routes } from './nav';
 import Amount from './screens/Amount';
 import Auth from './screens/Auth';
 import Info from './screens/Info';
+import Verify from './screens/Verify';
+import Pin from './screens/Pin';
+import Plans from './screens/Plans';
+import Alerts from './screens/Alerts';
+import Goals from './screens/Goals';
+import Grow from './screens/Grow';
+import Insights from './screens/Insights';
+import Statement from './screens/Statement';
+import Receipt from './screens/Receipt';
+import Notes from './screens/Notes';
+import Learn from './screens/Learn';
+import Glossary from './screens/Glossary';
+import Help from './screens/Help';
 import Main from './screens/Main';
 import StockScreen from './screens/Stock';
 import { StoreProvider, useStore } from './store';
@@ -43,6 +56,19 @@ function Root() {
                 <Stack.Screen name="Stock" component={StockScreen} />
                 <Stack.Screen name="Amount" component={Amount} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="Info" component={Info} />
+                <Stack.Screen name="Verify" component={Verify} />
+                <Stack.Screen name="Pin" component={Pin} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="Plans" component={Plans} />
+                <Stack.Screen name="Alerts" component={Alerts} />
+                <Stack.Screen name="Goals" component={Goals} />
+                <Stack.Screen name="Grow" component={Grow} />
+                <Stack.Screen name="Insights" component={Insights} />
+                <Stack.Screen name="Statement" component={Statement} />
+                <Stack.Screen name="Receipt" component={Receipt} />
+                <Stack.Screen name="Notes" component={Notes} />
+                <Stack.Screen name="Learn" component={Learn} />
+                <Stack.Screen name="Glossary" component={Glossary} />
+                <Stack.Screen name="Help" component={Help} />
               </Stack.Navigator>
             </NavigationContainer>
           </Frame.Provider>

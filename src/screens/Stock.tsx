@@ -4,11 +4,12 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { holdingCents } from '../account';
 import { clock, day, money, pct, price, shares } from '../format';
-import { history, Point, priceAt, Range, RANGES, stock } from '../market';
+import { tr } from '../lang';
+import { dayChange, history, Point, priceAt, Range, RANGES, stock, STOCKS, swings } from '../market';
 import { Routes, useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C } from '../theme';
-import { Chart, Fact, IconBtn, MorphButton, Pill, Section, T, useBottom, useTop } from '../ui';
+import { Chart, Chev, Fact, IconBtn, Line, MorphButton, Pill, Section, T, Tile, useBottom, useTop } from '../ui';
 
 const SPOKEN: Record<Range, string> = { '1D': 'today', '1W': 'this week', '1M': 'this month', '6M': 'in 6 months', '1Y': 'in a year' };
 
@@ -25,13 +26,16 @@ export default function StockScreen() {
   const p = picked?.v ?? priceAt(sym, now), ch = p / pts[0].v - 1, col = ch < 0 ? C.down : C.up;
   const worth = h ? holdingCents(h, priceAt(sym, now)) : 0, gain = h ? worth - h.cost : 0;
   const year = useMemo(() => history(sym, '1Y', Date.now(), 200).map((x) => x.v), [sym]);
+  const fund = s.sector === 'Funds', plans = a.plans.filter((x) => x.sym === sym).length, trades = a.txs.filter((x) => x.sym === sym).slice(0, 4);
+  const like = STOCKS.filter((x) => x.sector === s.sector && x.sym !== sym).slice(0, 3);
   const watching = a.watch.includes(sym);
   return (
     <View style={{ flex: 1, backgroundColor: C.white, paddingTop: top + 8 }}>
       <StatusBar style="dark" />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 }}>
         <IconBtn name="back" label="Back" onPress={() => nav.goBack()} />
-        <IconBtn name="star" label={watching ? 'Stop watching' : 'Watch'} fill={watching ? C.ink : 'none'} onPress={() => toggleWatch(sym)} />
+        <View style={{ flexDirection: 'row', gap: 10 }}><IconBtn name="bell" label="Set a price alert" fill={a.alerts.some((x) => x.sym === sym) ? C.ink : 'none'} onPress={() => nav.navigate('Alerts', { sym })} />
+        <IconBtn name="star" label={watching ? 'Stop watching' : 'Watch'} fill={watching ? C.ink : 'none'} onPress={() => toggleWatch(sym)} /></View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
@@ -47,16 +51,26 @@ export default function StockScreen() {
           {h && <View style={{ marginTop: 28 }}>
             <Section title="Your slice" />
             <Fact k="Worth now" v={money(worth, cur)} />
-            <Fact k="You own" v={`${shares(h.shares)} shares`} />
+            <Fact k="You own" v={tr('{x} shares', shares(h.shares))} />
             <Fact k="Gain or loss, after fees" v={`${money(gain, cur, true)} (${pct(gain / h.cost)})`} color={gain < 0 ? C.down : gain > 0 ? C.up : C.ink} last />
           </View>}
           <View style={{ marginTop: 28 }}>
             <Section title={s.sector === 'Funds' ? 'About this fund' : 'About the company'} />
             <T color="#3B3835" style={{ marginTop: 4, marginBottom: 6 }}>{s.about}</T>
+            <Fact k={fund ? 'Run by' : 'Head office'} v={s.home} /><Fact k="Started" v={String(s.since)} />
+            <Fact k="Price swings" v={swings(s)} />
             <Fact k="Lowest this year" v={price(Math.min(...year))} />
             <Fact k="Highest this year" v={price(Math.max(...year))} />
             <Fact k="Smallest order" v="$1" last />
           </View>
+          <View style={{ marginTop: 20 }}>
+            <Line title="Buy automatically" sub={plans ? `${plans} running` : 'Every week or month'} mid={Chev} onPress={() => nav.navigate('Plans', plans ? {} : { sym })} />
+            <Line title={fund ? 'What is a fund?' : s.country !== 'US' ? 'Dollars and kwacha' : 'Why prices fall'} sub="Short lesson" mid={Chev} last onPress={() => nav.navigate('Info', { id: fund ? 'fund' : s.country !== 'US' ? 'kwacha' : 'fall' })} />
+          </View>
+          {!!trades.length && <View style={{ marginTop: 28 }}><Section title="Your trades" />
+            {trades.map((x, i) => <Line key={x.id} title={x.kind === 'buy' ? 'Bought' : 'Sold'} sub={`${day(x.t, now)}, ${shares(x.shares!)} at ${price(x.price!)}`} right={money(x.cents, cur)} last={i === trades.length - 1} onPress={() => nav.push('Receipt', { id: x.id })} />)}</View>}
+          <View style={{ marginTop: 28 }}><Section title="Similar" />
+            {like.map((x, i) => { const d = dayChange(x.sym, now); return <Line key={x.sym} left={<Tile sym={x.sym} />} title={x.name} sub={x.sector} right={price(priceAt(x.sym, now))} rsub={pct(d)} rsubColor={d < 0 ? C.down : C.up} last={i === like.length - 1} onPress={() => nav.push('Stock', { sym: x.sym })} />; })}</View>
           <T size={13} color={C.mute} style={{ marginTop: 10 }}>Sample prices, not live. Shares can fall as well as rise.</T>
         </View>
       </ScrollView>

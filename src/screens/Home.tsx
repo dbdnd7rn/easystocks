@@ -2,12 +2,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { gainAt, holdingCents, netAdded, sharesCents } from '../account';
-import { money, pct, shares, usd } from '../format';
+import { day, money, pct, shares, usd } from '../format';
 import { DAY, dayChange, priceAt, sample, stock } from '../market';
+import { INFO, LESSONS } from '../info';
 import { Tab, useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C } from '../theme';
-import { Demo, Engraved, IconBtn, Line, Mark, MorphButton, move, Section, T, tap, Tile, useCount, useFrame, useTop } from '../ui';
+import { tr } from '../lang';
+import { Bar, Chev, Demo, Engraved, Icon, IconBtn, IconName, Line, Mark, MorphButton, move, Section, T, tap, Tile, useCount, useFrame, useTop } from '../ui';
+
+const QUICK: [IconName, string, string][] = [['repeat', 'Auto-buy', 'Plans'], ['target', 'Goals', 'Goals'], ['pie', 'Insights', 'Insights'], ['book', 'Learn', 'Learn']];
 
 export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, search?: boolean) => void }) {
   const nav = useNav(), top = useTop(), { w, h } = useFrame();
@@ -29,6 +33,12 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
     if (intro) Animated.parallel([move(v[0], 1, 450), move(v[1], 1, 450, 180), move(v[2], 1, 700, 320, Easing.out(Easing.back(1.1))), move(v[3], 1, 700, 420)]).start();
   }, [intro, v]);
   const rise = (i: number, d: number) => ({ opacity: v[i], transform: [{ translateY: v[i].interpolate({ inputRange: [0, 1], outputRange: [d, 0] }) }] });
+  const todo: [string, boolean, () => void][] = [
+    ['Verify your identity', a.verified, () => nav.navigate('Verify')],
+    ['Add money', a.txs.some((x) => x.kind === 'add'), () => nav.navigate('Amount', { mode: 'add' })],
+    ['Buy your first share', a.txs.some((x) => x.kind === 'buy'), () => go('Market')],
+  ];
+  const plan = a.plans.filter((p) => p.on).sort((p, q) => p.next - q.next)[0], goal = a.goals[0], lesson = LESSONS.find((x) => !a.lessons.includes(x));
   const cw = w - 40, ch = Math.max(206, Math.round(cw * 0.56));
 
   return (
@@ -38,15 +48,17 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
         <View style={{ backgroundColor: C.white, flexGrow: 1 }}>
           <View style={[st.head, { paddingTop: top + 12 }]}>
             <Animated.View style={[st.row, rise(0, 10)]}>
-              <T size={22} w="m" color={C.white} numberOfLines={1} style={{ flex: 1 }}>Hello {a.name}</T>
+              <T size={22} w="m" color={C.white} numberOfLines={1} style={{ flex: 1 }}>{tr('Hello {x}', a.name)}</T>
               <IconBtn dark name="search" label="Search shares" onPress={() => go('Market', true)} />
+              <View><IconBtn dark name="bell" label={a.notes.some((n) => !n.read) ? 'Notifications, new' : 'Notifications'} onPress={() => nav.navigate('Notes')} />
+                {a.notes.some((n) => !n.read) && <View pointerEvents="none" style={st.new} />}</View>
               <IconBtn dark name="plus" label="Add money" onPress={() => nav.navigate('Amount', { mode: 'add' })} />
             </Animated.View>
             <Animated.View style={[{ marginTop: 14 }, rise(1, 14)]}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Total ${money(total, cur)}. Tap to switch currency.`} onPress={() => { tap(); setCur(cur === 'USD' ? 'MWK' : 'USD'); }}>
                 <T size={14} color={C.muteOnBlack}>Demo balance</T>
                 <T size={38} w="m" color={C.white} numberOfLines={1} adjustsFontSizeToFit>{mask(money(shown, cur))}</T>
-                <T size={14} color={C.muteOnBlack}>{mask(money(total, cur === 'USD' ? 'MWK' : 'USD'))}{hidden ? '' : ', tap to switch'}</T>
+                <T size={14} color={C.muteOnBlack}>{hidden ? '••••' : tr('{x}, tap to switch', money(total, cur === 'USD' ? 'MWK' : 'USD'))}</T>
               </Pressable>
             </Animated.View>
             <Animated.View style={[{ marginTop: 18 }, rise(2, 60)]}>
@@ -68,22 +80,39 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
           </View>
 
           <Animated.View style={[{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 130 }, rise(3, 40)]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 26 }}>
+              {QUICK.map(([icon, label, to]) => (
+                <Pressable key={label} accessibilityRole="button" accessibilityLabel={tr(label)} onPress={() => { tap(); nav.navigate(to as 'Goals'); }} style={({ pressed }) => ({ alignItems: 'center', width: '24%', opacity: pressed ? 0.55 : 1 })}>
+                  <View style={st.quick}><Icon name={icon} size={23} /></View><T size={13.5} w="m" style={{ marginTop: 6, textAlign: 'center' }}>{label}</T>
+                </Pressable>))}
+            </View>
+            {todo.some(([, ok]) => !ok) && (
+              <View style={st.todo}><T size={18} w="s" style={{ marginBottom: 10 }}>Finish setting up</T><Bar v={todo.filter(([, ok]) => ok).length / 3} h={6} />
+                <View style={{ marginTop: 8 }}>{todo.map(([label, ok, f]) => (
+                  <Pressable key={label} accessibilityRole="button" disabled={ok} onPress={() => { tap(); f(); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+                    <View style={[st.check, ok && { backgroundColor: C.black }]}>{ok && <Icon name="check" size={14} color={C.white} sw={2.6} />}</View>
+                    <T w="m" color={ok ? C.mute : C.ink} style={{ flex: 1 }}>{label}</T>{!ok && Chev}
+                  </Pressable>))}</View></View>)}
             {held.length ? (
               <>
                 <Section title="Your shares" action="Find more" onAction={() => go('Market')} />
                 {held.map(({ sym, x, v: worth }, i) => {
                   const d = dayChange(sym, now);
-                  return <Line key={sym} left={<Tile sym={sym} />} title={stock(sym).name} sub={`${shares(x.shares)} shares`} right={mask(money(worth, cur))}
-                    rsub={`${pct(d)} today`} rsubColor={d < 0 ? C.down : C.up} last={i === held.length - 1} onPress={() => nav.navigate('Stock', { sym })} />;
+                  return <Line key={sym} left={<Tile sym={sym} />} title={stock(sym).name} sub={tr('{x} shares', shares(x.shares))} right={mask(money(worth, cur))}
+                    rsub={tr('{x} today', pct(d))} rsubColor={d < 0 ? C.down : C.up} last={i === held.length - 1} onPress={() => nav.navigate('Stock', { sym })} />;
                 })}
               </>
-            ) : (
+            ) : todo.some(([, ok]) => !ok) ? null : (
               <View style={{ gap: 8 }}>
                 <T size={22} w="m">{a.cash ? 'Pick your first share' : 'Add money to begin'}</T>
                 <T color={C.mute} style={{ marginBottom: 12 }}>{a.cash ? `You have ${usd(a.cash)} ready. A slice of Apple or a fund of 500 companies starts at $1.` : 'Put in as little as $1. In this demo the money is virtual, so try anything.'}</T>
                 <MorphButton label={a.cash ? 'See the market' : 'Add money'} onPress={() => (a.cash ? go('Market') : nav.navigate('Amount', { mode: 'add' }))} />
               </View>
             )}
+            {(plan || goal || lesson) && <View style={{ marginTop: 30 }}><Section title="Coming up" />
+              {plan && <Line title={`Buy ${usd(plan.cents)} of ${stock(plan.sym).name}`} sub={`Automatic, ${day(plan.next, now)}`} mid={Chev} onPress={() => nav.navigate('Plans', {})} />}
+              {goal && <Line title={goal.name} sub={hidden ? 'Your goal' : `${Math.min(100, Math.floor((total / goal.cents) * 100))}% of ${money(goal.cents, cur)}`} mid={Chev} onPress={() => nav.navigate('Goals')} />}
+              {lesson && <Line title={INFO[lesson].title} sub={`Lesson, ${INFO[lesson].time}`} mid={Chev} last onPress={() => nav.navigate('Info', { id: lesson })} />}</View>}
             <View style={{ marginTop: 22, alignItems: 'center' }}><Demo /></View>
           </Animated.View>
         </View>
@@ -94,5 +123,9 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
 const st = StyleSheet.create({
   head: { backgroundColor: C.black, paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  new: { position: 'absolute', right: 1, top: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.downOnBlack, borderWidth: 2, borderColor: C.black },
+  quick: { width: 58, height: 58, borderRadius: 20, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' },
+  todo: { backgroundColor: C.paper, borderRadius: 20, padding: 18, marginBottom: 26 },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.black, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 20, padding: 20, overflow: 'hidden' },
 });

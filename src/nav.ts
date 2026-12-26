@@ -8,5 +8,18 @@ export type Routes = {
   Stock: { sym: string };
   Amount: { mode: Mode; sym?: string };
   Info: { id: string };
+  Verify: undefined;
+  Pin: undefined;
+  Plans: { sym?: string };
+  Alerts: { sym?: string };
+  Goals: undefined;
+  Grow: undefined;
+  Insights: undefined;
+  Statement: undefined;
+  Receipt: { id: string };
+  Notes: undefined;
+  Learn: undefined;
+  Glossary: undefined;
+  Help: undefined;
 };
 export const useNav = () => useNavigation<NativeStackNavigationProp<Routes>>();

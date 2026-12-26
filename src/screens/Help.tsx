@@ -1,0 +1,24 @@
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { SUPPORT } from '../config';
+import { FAQ } from '../info';
+import { useNav } from '../nav';
+import { C } from '../theme';
+import { Empty, Field, Icon, Page, Section, T, tap } from '../ui';
+
+export default function Help() {
+  const nav = useNav(), [q, setQ] = useState(''), [open, setOpen] = useState(''), k = q.trim().toLowerCase();
+  const list = FAQ.map(([h, xs]) => [h, xs.filter(([a, b]) => `${a} ${b}`.toLowerCase().includes(k))] as const).filter(([, xs]) => xs.length);
+  return (
+    <Page title="Help centre" onBack={() => nav.goBack()}>
+      <View style={{ marginTop: -14 }}><Field soft label="What do you need help with?" value={q} onChangeText={setQ} placeholder="Withdraw, PIN, tax" /></View>
+      {list.map(([h, xs]) => <View key={h} style={{ marginTop: 26 }}><Section title={h} />
+        {xs.map(([a, b]) => { const on = open === a; return <View key={a} style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => { tap(); setOpen(on ? '' : a); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 }}><T w="m" style={{ flex: 1 }}>{a}</T><Icon name={on ? 'minus' : 'plus'} size={18} color={C.mute} /></Pressable>
+          {on && <T color="#3B3835" style={{ paddingBottom: 16, paddingRight: 24 }}>{b}</T>}
+        </View>; })}</View>)}
+      {!list.length && <Empty title={`Nothing about "${q.trim()}"`} body="Try one word, like fee or PIN." />}
+      <View style={{ backgroundColor: C.paper, borderRadius: 16, padding: 16, marginTop: 28 }}><T w="m">Talk to a person</T><T size={15} color={C.mute}>{SUPPORT || 'Contact details will be added before launch. The demo has no support team.'}</T></View>
+    </Page>
+  );
+}

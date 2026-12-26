@@ -1,9 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { APP_NAME } from './config';
+import { tr } from './lang';
 import { Point } from './market';
 import { C, F, ms, NATIVE } from './theme';
 
@@ -19,9 +21,9 @@ export const move = (v: Animated.Value, toValue: number, duration: number, delay
 
 /* ---------- text ---------- */
 type TProps = TextProps & { size?: number; w?: 'r' | 'm' | 's'; color?: string; style?: StyleProp<TextStyle> };
-export const T = ({ size = 16, w = 'r', color = C.ink, style, ...p }: TProps) => (
+export const T = ({ size = 16, w = 'r', color = C.ink, style, children, ...p }: TProps) => (
   <Text maxFontSizeMultiplier={1.3} {...p}
-    style={[{ fontFamily: F[w], fontSize: size, lineHeight: Math.round(size * (size > 26 ? 1.15 : 1.4)), color, letterSpacing: size > 26 ? -0.6 : 0, fontVariant: ['tabular-nums'] }, style]} />
+    style={[{ fontFamily: F[w], fontSize: size, lineHeight: Math.round(size * (size > 26 ? 1.15 : 1.4)), color, letterSpacing: size > 26 ? -0.6 : 0, fontVariant: ['tabular-nums'] }, style]}>{typeof children === 'string' ? tr(children) : children}</Text>
 );
 
 /* ---------- icons, drawn on a 24 grid ---------- */
@@ -37,6 +39,15 @@ const ICONS = {
   eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.800a2.800 2.800 0 1 0 0-5.600 2.800 2.800 0 0 0 0 5.600z',
   eyeOff: 'M4 4l16 16M9.500 5.900A9 9 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.900 3.600M6 7.600A17 17 0 0 0 2.500 12S6 18.500 12 18.500c1.700 0 3.200-.5 4.500-1.200M10 10a2.800 2.800 0 0 0 4 4',
   swap: 'M8 4v16M8 4 4.500 7.500M8 4l3.500 3.500M16 20V4M16 20l3.500-3.500M16 20l-3.500-3.500',
+  bell: 'M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 2H5zM10 20.500h4',
+  repeat: 'M4.500 11V9.500A3.500 3.500 0 0 1 8 6h11M16 3l3 3-3 3M19.500 13v1.500A3.500 3.500 0 0 1 16 18H5M8 21l-3-3 3-3',
+  target: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  pie: 'M12 3.500V12h8.500A8.500 8.500 0 1 1 12 3.500zM15.500 4.200a8.500 8.500 0 0 1 4.400 4.300h-4.400z',
+  book: 'M12 6.500C10.500 5.200 8 4.700 4 4.700v13.500c4 0 6.500.5 8 1.800 1.500-1.300 4-1.800 8-1.800V4.700c-4 0-6.500.5-8 1.800zM12 6.500V20',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', shield: 'M12 3.500l7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2.200 2.200L15.200 10',
+  file: 'M7 3.500h7l4 4v13H7zM14 3.500v4h4M10 12h5M10 15.500h5', help: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM9.700 9.500a2.400 2.400 0 1 1 3.500 2.200c-.8.400-1.200.900-1.200 1.800M12 16.500h.01',
+  trash: 'M5 7h14M9.500 7V4.500h5V7M7 7l.8 13h8.400L17 7', copy: 'M9 9h10.500v11H9zM15 9V4.500H4.500v11H9', calc: 'M6 3.500h12v17H6zM9 7.500h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
+  id: 'M3.500 6h17v12.500h-17zM8.500 12.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600zM5.800 15.700c.4-1.200 1.400-1.800 2.700-1.800s2.300.6 2.700 1.800M14 10.500h3.500M14 13.500h3.500',
   erase: 'M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5.500-6zM11.500 9.500l5 5M16.500 9.500l-5 5',
 };
 export type IconName = keyof typeof ICONS;
@@ -46,7 +57,7 @@ export const Icon = ({ name, size = 22, color = C.ink, fill = 'none', sw = 1.7 }
   </Svg>
 );
 export const IconBtn = ({ name, label, onPress, dark, fill, color }: { name: IconName; label: string; onPress: () => void; dark?: boolean; fill?: string; color?: string }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
+  <Pressable accessibilityRole="button" accessibilityLabel={tr(label)} onPress={() => { tap(); onPress(); }}
     style={({ pressed }) => [st.iconBtn, { backgroundColor: dark ? C.raised : C.paper, opacity: pressed ? 0.6 : 1 }]}>
     <Icon name={name} size={20} color={color ?? (dark ? C.white : C.ink)} fill={fill} />
   </Pressable>
@@ -93,7 +104,7 @@ export function MorphButton({ label, onPress, busy, disabled, light, style }: { 
   return (
     <View style={[{ alignItems: 'center' }, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <Animated.View style={{ width: w ? v.interpolate({ inputRange: [0, 1], outputRange: [w, 96] }) : '100%' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }} disabled={disabled || busy}
+        <Pressable accessibilityRole="button" accessibilityLabel={tr(label)} accessibilityState={{ disabled: !!disabled, busy: !!busy }} disabled={disabled || busy}
           onPress={() => { tap(); onPress(); }} style={({ pressed }) => [st.btn, { backgroundColor: bg, opacity: disabled ? 0.32 : pressed ? 0.8 : 1 }]}>
           {busy ? <Loader color={fg} /> : <T w="m" color={fg} numberOfLines={1}>{label}</T>}
         </Pressable>
@@ -218,7 +229,104 @@ export function useCount(target: number, on: boolean, from = 0.72) {
   return v;
 }
 
+/* ---------- page and form pieces ---------- */
+/** A sub-page: black header with a back button, white content under it. */
+export function Page({ title, sub, onBack, children, foot, action }: { title: string; sub?: string; onBack: () => void; children: React.ReactNode; foot?: React.ReactNode; action?: React.ReactNode }) {
+  const top = useTop(), bottom = useBottom();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="light" />
+      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: foot ? 24 : bottom + 28 }}>
+        <View style={{ backgroundColor: C.black, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: top + 8, paddingHorizontal: 20, paddingBottom: 26 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label="Back" onPress={onBack} />{action}</View>
+          <T size={32} w="m" color={C.white} accessibilityRole="header" style={{ marginTop: 26 }}>{title}</T>
+          {!!sub && <T size={15} color={C.muteOnBlack} style={{ marginTop: 6 }}>{sub}</T>}
+        </View>
+        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>{children}</View>
+      </ScrollView>
+      {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: C.line }}>{foot}</View>}
+    </KeyboardAvoidingView>
+  );
+}
+export function Field({ label, secure, soft, prefix, ...p }: React.ComponentProps<typeof TextInput> & { label: string; secure?: boolean; soft?: boolean; prefix?: string }) {
+  const [on, setOn] = useState(false);
+  const [show, setShow] = useState(false);
+  const bg = soft ? C.paper : C.white;
+  return (
+    <View style={{ marginTop: 14 }}>
+      <T size={14} w="m" style={{ marginBottom: 6 }}>{label}</T>
+      <View style={[st.field, { backgroundColor: bg, borderColor: on ? C.black : bg }]}>
+        {!!prefix && <T color={C.mute} style={{ paddingLeft: 15, marginRight: -8 }}>{prefix}</T>}
+        <TextInput {...p} accessibilityLabel={label} secureTextEntry={secure && !show} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
+          placeholderTextColor="#77736E" autoCorrect={false} style={st.input} maxFontSizeMultiplier={1.3} />
+        {secure && <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)} style={{ width: 48, height: 50, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={show ? 'eye' : 'eyeOff'} size={20} color={C.mute} /></Pressable>}
+      </View>
+    </View>
+  );
+}
+/** One choice from a few, as pills. */
+export const Choose = <V extends string | number>({ label, options, value, onChange }: { label?: string; options: [V, string][]; value: V | null; onChange: (v: V) => void }) => (
+  <View style={{ marginTop: 20 }}>
+    {!!label && <T w="m" style={{ marginBottom: 10 }}>{label}</T>}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(([v, l]) => <Pill key={String(v)} label={l} on={v === value} onPress={() => onChange(v)} />)}</View>
+  </View>
+);
+export const Tick = ({ on, onPress, children, label }: { on: boolean; onPress: () => void; children: React.ReactNode; label: string }) => (
+  <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: on }} hitSlop={12} onPress={() => { tap(); onPress(); }}
+      style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 1.5, borderColor: C.black, backgroundColor: on ? C.black : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      {on && <Icon name="check" size={16} color={C.white} sw={2.6} />}
+    </Pressable>
+    <View style={{ flex: 1 }}>{children}</View>
+  </View>
+);
+export const Bar = ({ v, color = C.black, h = 10 }: { v: number; color?: string; h?: number }) => (
+  <View style={{ height: h, borderRadius: h / 2, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%`, height: h, borderRadius: h / 2, backgroundColor: color }} /></View>
+);
+export const Circ = ({ name }: { name: IconName }) => <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' }}><Icon name={name} size={20} /></View>;
+export const Chev = <Icon name="next" size={18} color={C.mute} />;
+export const Empty = ({ title, body }: { title: string; body: string }) => <View style={{ paddingVertical: 24, gap: 6 }}><T size={18} w="m">{title}</T><T color={C.mute}>{body}</T></View>;
+
+/** Four-digit PIN on black. onFull returns a message to show, or nothing when it is accepted. */
+export function PinPad({ title, sub, onFull }: { title: string; sub?: string; onFull: (pin: string) => string | void }) {
+  const [v, setV] = useState('');
+  const [bad, setBad] = useState('');
+  const shake = useRef(new Animated.Value(0)).current;
+  const press = (k: string) => {
+    tap(); setBad('');
+    if (k === 'x') return setV(v.slice(0, -1));
+    const n = (v + k).slice(0, 4);
+    setV(n);
+    if (n.length === 4) setTimeout(() => {
+      const why = onFull(n);
+      setV('');
+      if (why) { setBad(why); shake.setValue(0); Animated.sequence([1, -1, 1, 0].map((x) => Animated.timing(shake, { toValue: x, duration: ms(60), useNativeDriver: NATIVE }))).start(); }
+    }, 140);
+  };
+  return (
+    <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+        <T size={28} w="m" color={C.white} style={{ textAlign: 'center' }}>{title}</T>
+        <T size={15} color={bad ? C.downOnBlack : C.muteOnBlack} style={{ marginTop: 8, textAlign: 'center' }} accessibilityLiveRegion="polite">{bad || sub || ' '}</T>
+        <Animated.View accessibilityLabel={`${v.length} of 4 digits entered`} style={{ flexDirection: 'row', gap: 18, marginTop: 28, transform: [{ translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-10, 10] }) }] }}>
+          {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: C.white, backgroundColor: i < v.length ? C.white : 'transparent' }} />)}
+        </Animated.View>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'x'].map((k, i) => k === '' ? <View key={i} style={{ width: '33.333%' }} /> : (
+          <Pressable key={i} accessibilityRole="button" accessibilityLabel={k === 'x' ? 'Delete' : k} onPress={() => press(k)} style={({ pressed }) => ({ width: '33.333%', height: 66, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.raised : 'transparent' })}>
+            {k === 'x' ? <Icon name="erase" size={26} color={C.white} /> : <T size={28} color={C.white}>{k}</T>}
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: 14, borderWidth: 1.5 },
+  input: { flex: 1, minWidth: 0, height: '100%', paddingHorizontal: 15, fontFamily: F.r, fontSize: 16, color: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   btn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   pill: { height: 40, paddingHorizontal: 16, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

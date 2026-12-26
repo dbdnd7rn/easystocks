@@ -1,7 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { tr } from '../lang';
 import { Tab } from '../nav';
+import { useStore } from '../store';
 import { C, ms, NATIVE } from '../theme';
 import { Icon, IconName, move, tap, useBottom } from '../ui';
 import Activity from './Activity';
@@ -13,6 +15,7 @@ const TABS: [Tab, IconName][] = [['Home', 'home'], ['Market', 'market'], ['Activ
 const CELL = 62;
 
 export default function Main() {
+  useStore(); // redraw the menu when the language changes
   const [tab, setTab] = useState<Tab>('Home');
   const [focusSearch, setFocus] = useState(false);
   const first = useRef(true);
@@ -35,7 +38,7 @@ export default function Main() {
       <Animated.View accessibilityRole="tablist" style={[st.bar, { bottom, opacity: show, transform: [{ translateY: show.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }] }]}>
         <Animated.View style={[st.dot, { transform: [{ translateX: x }] }]} />
         {TABS.map(([t, i]) => (
-          <Pressable key={t} accessibilityRole="tab" accessibilityLabel={t} accessibilityState={{ selected: tab === t }} onPress={() => { tap(); go(t); }} style={st.cell}>
+          <Pressable key={t} accessibilityRole="tab" accessibilityLabel={tr(t)} accessibilityState={{ selected: tab === t }} onPress={() => { tap(); go(t); }} style={st.cell}>
             <Icon name={i} size={22} color={tab === t ? C.black : C.white} />
           </Pressable>
         ))}

@@ -1,27 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { TAGLINE } from '../config';
 import { useNav } from '../nav';
 import { useStore } from '../store';
-import { C, F, ms } from '../theme';
-import { Cover, CURVE, Icon, Link, MorphButton, move, T, useBottom, useFrame, useTop, Wordmark } from '../ui';
-
-function Field({ label, secure, ...p }: React.ComponentProps<typeof TextInput> & { label: string; secure?: boolean }) {
-  const [on, setOn] = useState(false);
-  const [show, setShow] = useState(false);
-  return (
-    <View style={{ marginTop: 14 }}>
-      <T size={14} w="m" style={{ marginBottom: 6 }}>{label}</T>
-      <View style={[st.field, { borderColor: on ? C.black : C.white }]}>
-        <TextInput {...p} accessibilityLabel={label} secureTextEntry={secure && !show} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-          placeholderTextColor="#8C8984" autoCorrect={false} style={st.input} maxFontSizeMultiplier={1.3} />
-        {secure && <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)} style={st.eye}>
-          <Icon name={show ? 'eye' : 'eyeOff'} size={20} color={C.mute} /></Pressable>}
-      </View>
-    </View>
-  );
-}
+import { C, ms } from '../theme';
+import { Cover, CURVE, Field, Link, MorphButton, move, T, Tick, useBottom, useFrame, useTop, Wordmark } from '../ui';
 
 export default function Auth() {
   const nav = useNav(), { w, h } = useFrame(), top = useTop(), bottom = useBottom();
@@ -30,6 +14,7 @@ export default function Auth() {
   const [name, setName] = useState('');
   const [id, setId] = useState('demo@example.com');
   const [pw, setPw] = useState('demo1234');
+  const [agree, setAgree] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -62,6 +47,7 @@ export default function Auth() {
     if (mode === 'up' && !name.trim()) return setNote('Enter your name.');
     if (!/^\S+@\S+\.\S+$/.test(id.trim()) && digits.length < 9) return setNote('Enter an email or a phone number.');
     if (pw.length < 4) return setNote('The password needs at least 4 characters.');
+    if (mode === 'up' && !agree) return setNote('Tick the box to agree before you continue.');
     setNote(''); setBusy(true);
     setTimeout(() => {
       if (!alive.current) return;
@@ -85,6 +71,11 @@ export default function Auth() {
             {mode === 'up' && <Field label="Your name" value={name} onChangeText={setName} placeholder="First name" autoComplete="name" />}
             <Field label="Email or phone number" value={id} onChangeText={setId} placeholder="0999 123 456" autoCapitalize="none" keyboardType="email-address" />
             <Field label="Password" secure value={pw} onChangeText={setPw} placeholder="At least 4 characters" autoCapitalize="none" autoComplete="off" onSubmitEditing={submit} />
+            {mode === 'up' && <View style={{ marginTop: 18 }}><Tick on={agree} label="I agree to the terms and understand I can lose money" onPress={() => setAgree(!agree)}>
+              <T size={15}>I agree to the terms and understand that I can lose money.</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 10, marginTop: 8 }}>
+                <Link label="Terms" onPress={() => nav.navigate('Info', { id: 'terms' })} /><Link label="Risks" onPress={() => nav.navigate('Info', { id: 'risk' })} /><Link label="Privacy" onPress={() => nav.navigate('Info', { id: 'privacy' })} />
+              </View></Tick></View>}
             <T size={14} color={note ? C.down : C.mute} style={{ marginTop: 12, marginBottom: 16 }} accessibilityLiveRegion="polite">
               {note || "This is a demo, so don't use a real password."}
             </T>
@@ -115,8 +106,5 @@ export default function Auth() {
   );
 }
 const st = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: 14, backgroundColor: C.white, borderWidth: 1.5 },
-  input: { flex: 1, minWidth: 0, height: '100%', paddingHorizontal: 15, fontFamily: F.r, fontSize: 16, color: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
-  eye: { width: 48, height: 50, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', minHeight: 44 },
 });
