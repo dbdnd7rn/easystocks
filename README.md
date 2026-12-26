@@ -28,6 +28,15 @@ Login and sign up, ID check (demo), PIN, 50 companies and funds, buy and sell fr
 | `src/ui.tsx` | Buttons, charts, the black curve, icons, forms |
 | `src/screens/` | One file per screen |
 
+## Build the Android app
+
+1. Make a free account on expo.dev and create a project called `easystocks`.
+2. In that project's GitHub settings, connect this repository.
+3. Put the project ID in `app.json` under `extra.eas.projectId`.
+4. Run `npx eas-cli@latest build -p android --profile preview`. It gives you an .apk file to install.
+
+`mw.easystocks.app` in `app.json` is the app's permanent ID. Change it before the first store release if you want another one.
+
 ## Going live later
 
 - The terms, risks and privacy pages are drafts. A lawyer in Malawi has to check them.
@@ -46,10 +55,11 @@ Login and sign up, ID check (demo), PIN, 50 companies and funds, buy and sell fr
 | Setting | What it is |
 |---|---|
 | `DATABASE_URL` | Postgres address |
+| `ADMIN_CODE` | Turns an account into an admin (Profile, Password and phones). Never put it in the code |
 | `INVITE_CODE` | People need this to create an account. Never put it in the code |
 | `ORIGINS` | Web addresses allowed to call the server, separated by commas |
 
 Build: `cd server && npm ci --include=dev && npm run build`. Start: `node server/dist/index.js`.
-Test: start it with `INVITE_CODE=TEST-INVITE` and a throwaway database, then `node server/test.mjs http://localhost:10000`.
+Test: start it with `INVITE_CODE=TEST-INVITE ADMIN_CODE=TEST-ADMIN` and a throwaway database, then `node server/test.mjs http://localhost:10000`.
 
 It is for a small test only: no backups, no email, and prices are made up.

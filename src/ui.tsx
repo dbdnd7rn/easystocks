@@ -248,17 +248,17 @@ export function Page({ title, sub, onBack, children, foot, action }: { title: st
     </KeyboardAvoidingView>
   );
 }
-export function Field({ label, secure, soft, prefix, ...p }: React.ComponentProps<typeof TextInput> & { label: string; secure?: boolean; soft?: boolean; prefix?: string }) {
+export function Field({ label, secure, soft, prefix, tall, ...p }: React.ComponentProps<typeof TextInput> & { label: string; secure?: boolean; soft?: boolean; prefix?: string; tall?: boolean }) {
   const [on, setOn] = useState(false);
   const [show, setShow] = useState(false);
   const bg = soft ? C.paper : C.white;
   return (
     <View style={{ marginTop: 14 }}>
       <T size={14} w="m" style={{ marginBottom: 6 }}>{label}</T>
-      <View style={[st.field, { backgroundColor: bg, borderColor: on ? C.black : bg }]}>
+      <View style={[st.field, { backgroundColor: bg, borderColor: on ? C.black : bg }, tall && { height: 110 }]}>
         {!!prefix && <T color={C.mute} style={{ paddingLeft: 15, marginRight: -8 }}>{prefix}</T>}
         <TextInput {...p} accessibilityLabel={label} secureTextEntry={secure && !show} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-          placeholderTextColor="#77736E" autoCorrect={false} style={st.input} maxFontSizeMultiplier={1.3} />
+          placeholderTextColor="#77736E" autoCorrect={false} style={st.input} maxFontSizeMultiplier={1.3} {...(tall ? { textAlignVertical: 'top' as const, style: [st.input, { paddingTop: 13 }] } : {})} />
         {secure && <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)} style={{ width: 48, height: 50, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={show ? 'eye' : 'eyeOff'} size={20} color={C.mute} /></Pressable>}
       </View>

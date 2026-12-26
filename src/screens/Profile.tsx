@@ -15,7 +15,7 @@ const Toggle = ({ label, icon, v, set }: { label: string; icon: IconName; v: boo
 
 export default function Profile() {
   const nav = useNav(), top = useTop(), a = useAccount();
-  const { cur, setCur, hidden, setHidden, startDemo, act, online, logOut, remove, lang, setLanguage, now } = useStore();
+  const { cur, setCur, hidden, setHidden, startDemo, act, online, admin, unread, logOut, remove, lang, setLanguage, now } = useStore();
   const [sure, setSure] = useState('');
   const [note, setNote] = useState('');
   const [pass, setPass] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -38,11 +38,14 @@ export default function Profile() {
 
       <View style={st.block}><Section title="Account" />
         {go('id', 'Verify your identity', a.verified ? 'Done' : 'Needed before you withdraw', () => nav.navigate('Verify'))}
-        {go('lock', 'PIN lock', a.pin ? 'On. Asked before money or shares move' : 'Off', () => nav.navigate('Pin'))}
+        {go('lock', 'PIN lock', a.pin ? 'On. Asked to open the app and to move money' : 'Off', () => nav.navigate('Pin'))}
+        {online && go('shield', 'Password and phones', 'Change your password or recovery code', () => nav.navigate('Security'))}
+        {admin && go('person', 'Admin', unread ? `${unread} new ${unread === 1 ? 'message' : 'messages'}` : 'People, messages and numbers', () => nav.navigate('Admin'))}
         {go('bell', 'Notifications', a.notes.some((n) => !n.read) ? 'You have new ones' : undefined, () => nav.navigate('Notes'), true)}</View>
       <View style={st.block}><Section title="Your money" />
         {go('repeat', 'Auto-buy', next ? `${on.length} running, next ${day(next.next, now)}` : 'Buy every week or month', () => nav.navigate('Plans', {}))}
         {go('target', 'Goals', a.goals.length ? a.goals.map((g) => g.name).join(', ') : 'Save for something', () => nav.navigate('Goals'))}
+        {go('target', 'Waiting orders', a.orders.length ? `${a.orders.length} waiting for a price` : 'None', () => nav.navigate('Orders', {}))}
         {go('bell', 'Price alerts', a.alerts.length ? `${a.alerts.length} waiting` : 'None set', () => nav.navigate('Alerts', {}))}
         {go('pie', 'Insights', 'Where your money is', () => nav.navigate('Insights'))}
         {go('file', 'Statements', 'Month by month', () => nav.navigate('Statement'), true)}</View>
@@ -53,6 +56,7 @@ export default function Profile() {
         <Toggle icon="eyeOff" label="Hide balances" v={hidden} set={setHidden} /></View>
       <View style={st.block}><Section title="Help and rules" />
         {go('book', 'Learn', `${done} of ${LESSONS.length} lessons done`, () => nav.navigate('Learn'))}
+        {online && !admin && go('help', 'Messages', unread ? `${unread} new ${unread === 1 ? 'reply' : 'replies'}` : 'Talk to us', () => nav.navigate('Support', {}))}
         {go('help', 'Help centre', undefined, () => nav.navigate('Help'))}
         {go('shield', 'Fees and safety', 'Not licensed yet', () => nav.navigate('Info', { id: 'safety' }))}
         {go('down', 'Risks of investing', undefined, () => nav.navigate('Info', { id: 'risk' }))}

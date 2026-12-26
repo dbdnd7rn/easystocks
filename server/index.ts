@@ -8,7 +8,7 @@ import { Pool, PoolClient } from 'pg';
 import { Account, newAccount, note, runDue, upgrade } from '../src/account';
 import { apply, cleanName, MOVES } from '../src/actions';
 
-const { DATABASE_URL, INVITE_CODE, ORIGINS = '', PORT = '10000', PGSSL } = process.env as Record<string, string | undefined>;
+const { DATABASE_URL, INVITE_CODE, ADMIN_CODE, ORIGINS = '', PORT = '10000', PGSSL } = process.env as Record<string, string | undefined>;
 if (!DATABASE_URL || !INVITE_CODE) { console.error('Set DATABASE_URL and INVITE_CODE'); process.exit(1); }
 const origins = new Set(ORIGINS.split(',').map((s) => s.trim()).filter(Boolean));
 const db = new Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10_000, ssl: PGSSL === 'on' ? { rejectUnauthorized: false } : undefined });
@@ -29,6 +29,18 @@ create table if not exists users (
   watching boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table users add column if not exists admin boolean not null default false;
+alter table users add column if not exists blocked boolean not null default false;
+alter table users add column if not exists last_seen timestamptz;
+create table if not exists messages (
+  id bigint generated always as identity primary key,
+  user_id bigint not null references users(id) on delete cascade,
+  staff boolean not null default false,
+  body text not null,
+  seen boolean not null default false,
+  at timestamptz not null default now()
+);
+create index if not exists messages_user on messages(user_id, id);
 create table if not exists sessions (
   token text primary key,
   user_id bigint not null references users(id) on delete cascade,
@@ -99,16 +111,16 @@ async function inTx<R>(f: (c: PoolClient) => Promise<R>): Promise<R> {
 }
 
 /* ---------- accounts ---------- */
-type Row = { id: string; login: string; pass: string; recovery: string; pin: string | null; bad: number; locked_until: Date | null; pin_bad: number; data: Account };
+type Row = { id: string; login: string; pass: string; recovery: string; pin: string | null; bad: number; locked_until: Date | null; pin_bad: number; data: Account; admin: boolean; blocked: boolean };
 /** What the app sees. The PIN itself never leaves the server. */
 const view = (r: Row, data: Account) => ({ ...data, pin: r.pin ? 'server' : null });
 
 async function save(c: PoolClient, id: string, before: Account, after: Account) {
   if (after === before) return;
   const had = new Set(before.txs.map((x) => x.id));
-  for (const x of after.txs) if (!had.has(x.id)) await c.query('insert into ledger(tx_id,user_id,at,kind,cents,fee,detail) values($1,$2,to_timestamp($3/1000.0),$4,$5,$6,$7)', [x.id, id, x.t, x.kind, x.cents, x.fee, JSON.stringify({ sym: x.sym, shares: x.shares, price: x.price, method: x.method, auto: x.auto })]);
+  for (const x of after.txs) if (!had.has(x.id)) await c.query('insert into ledger(tx_id,user_id,at,kind,cents,fee,detail) values($1,$2,to_timestamp($3/1000.0),$4,$5,$6,$7)', [x.id, id, x.t, x.kind, x.cents, x.fee, JSON.stringify({ sym: x.sym, shares: x.shares, price: x.price, method: x.method, auto: x.auto, tax: x.tax })]);
   const due = after.plans.filter((p) => p.on).map((p) => p.next);
-  await c.query('update users set data=$2, next_due=$3, watching=$4 where id=$1', [id, JSON.stringify({ ...after, pin: null }), due.length ? Math.min(...due) : null, after.alerts.length > 0]);
+  await c.query('update users set data=$2, next_due=$3, watching=$4 where id=$1', [id, JSON.stringify({ ...after, pin: null }), due.length ? Math.min(...due) : null, after.alerts.length > 0 || after.orders.length > 0]);
 }
 /** Locks the account, brings it up to date, then changes it. Two requests can never spend the same cash. */
 async function change<R>(id: string, f: (c: PoolClient, r: Row, a: Account, t: number) => Promise<{ after: Account; out: R }>) {
@@ -128,7 +140,7 @@ async function session(id: string, c: { query: PoolClient['query'] } = db as nev
 }
 async function who(req: IncomingMessage) {
   const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization ?? '')?.[1];
-  const r = token && (await db.query<{ user_id: string }>('select user_id from sessions where token=$1 and expires_at>now()', [sha(token)])).rows[0];
+  const r = token && (await db.query<{ user_id: string }>('select s.user_id from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires_at>now() and not u.blocked', [sha(token)])).rows[0];
   if (!r) throw new Fail(401, 'Log in again.', 'auth');
   limit(`u:${r.user_id}`, 240, 1);
   return { id: r.user_id, token: sha(token as string) };
@@ -143,6 +155,27 @@ async function checkPin(id: string, pin: unknown) {
   if (n >= 5) { await db.query('delete from sessions where user_id=$1', [id]); throw new Fail(401, 'Too many wrong PINs. Log in with your password.', 'auth'); }
   throw new Fail(403, `Wrong PIN. ${5 - n} ${n === 4 ? 'try' : 'tries'} left`, 'pin');
 }
+
+/** Asks for the password again before something serious. */
+async function confirm(id: string, pass: unknown) {
+  limit(`pw:${id}`, 8, 60);
+  const r = (await db.query<Row>('select * from users where id=$1', [id])).rows[0];
+  if (!r || !(await opens(typeof pass === 'string' ? pass.slice(0, 200) : '', r.pass))) throw new Fail(403, "That password isn't right.");
+  return r;
+}
+async function boss(req: IncomingMessage) {
+  const { id } = await who(req);
+  if (!(await db.query<{ admin: boolean }>('select admin from users where id=$1', [id])).rows[0]?.admin) throw new Fail(404, 'Not found.');
+  return id;
+}
+const numId = (v: unknown) => { const s = String(v ?? ''); if (!/^\d{1,18}$/.test(s)) throw new Fail(400, 'Unknown account.'); return s; };
+function cleanText(v: unknown) {
+  const s = (typeof v === 'string' ? v : '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+  if (!s) throw new Fail(400, 'Write a message first.');
+  if (s.length > 1000) throw new Fail(400, 'Keep it under 1,000 characters.');
+  return s;
+}
+const mask = (l: string) => (l.includes('@') ? `${l.slice(0, 2)}***${l.slice(l.indexOf('@'))}` : `${l.slice(0, 4)} *** ${l.slice(-3)}`);
 
 type Body = Record<string, unknown>;
 type Handler = (b: Body, req: IncomingMessage, ip: string) => Promise<unknown>;
@@ -171,7 +204,8 @@ const routes: Record<string, Handler> = {
       await db.query("update users set bad=case when bad>=7 then 0 else bad+1 end, locked_until=case when bad>=7 then now()+interval '15 minutes' else null end where id=$1", [r.id]);
       throw wrong;
     }
-    await db.query('update users set bad=0, locked_until=null, pin_bad=0 where id=$1', [r.id]);
+    if (r.blocked) throw new Fail(403, 'This account is paused. Contact the person who invited you.');
+    await db.query('update users set bad=0, locked_until=null, pin_bad=0, last_seen=now() where id=$1', [r.id]);
     const { row, after } = await change(r.id, async (_c, _r, a) => ({ after: a, out: null }));
     return { token: await session(r.id), account: view(row, after) };
   },
@@ -183,6 +217,7 @@ const routes: Record<string, Handler> = {
     return inTx(async (c) => {
       const r = (await c.query<Row>('select * from users where login=$1 for update', [login])).rows[0];
       if (!same(sha(plainCode(b.code)), r?.recovery ?? 'none')) throw new Fail(401, "The recovery code doesn't match.");
+      if (r.blocked) throw new Fail(403, 'This account is paused. Contact the person who invited you.');
       const pass = await seal(word);
       await c.query('update users set pass=$2, recovery=$3, bad=0, locked_until=null, pin=null, pin_bad=0 where id=$1', [r.id, pass, sha(plainCode(next))]);
       await c.query('delete from sessions where user_id=$1', [r.id]);
@@ -190,7 +225,12 @@ const routes: Record<string, Handler> = {
     });
   },
   'POST /logout': async (_b, q) => { const { token } = await who(q); await db.query('delete from sessions where token=$1', [token]); return { ok: true }; },
-  'GET /me': async (_b, q) => { const { id } = await who(q); const { row, after } = await change(id, async (_c, _r, a) => ({ after: a, out: null })); return { account: view(row, after) }; },
+  'GET /me': async (_b, q) => {
+    const { id } = await who(q), { row, after } = await change(id, async (_c, _r, a) => ({ after: a, out: null }));
+    await db.query("update users set last_seen=now() where id=$1 and (last_seen is null or last_seen<now()-interval '5 minutes')", [id]);
+    const unread = (await db.query<{ n: number }>(`select count(*)::int as n from messages where not seen and ${row.admin ? 'not staff' : 'staff and user_id=$1'}`, row.admin ? [] : [id])).rows[0].n;
+    return { account: view(row, after), admin: row.admin, unread };
+  },
 
   'POST /act': async (b, q) => {
     const { id } = await who(q), x = b.action as Body | undefined, key = typeof b.key === 'string' && /^[\w-]{8,64}$/.test(b.key) ? b.key : null;
@@ -210,6 +250,77 @@ const routes: Record<string, Handler> = {
     });
     return { account: view(row, after), tx: out };
   },
+  /* ---------- account safety ---------- */
+  'POST /password': async (b, q) => {
+    const { id, token } = await who(q), r = await confirm(id, b.old), pass = await seal(cleanPass(b.password));
+    await db.query('update users set pass=$2 where id=$1', [r.id, pass]);
+    await db.query('delete from sessions where user_id=$1 and token<>$2', [id, token]);
+    return { ok: true };
+  },
+  'POST /recovery': async (b, q) => {
+    const { id } = await who(q), code = recoveryCode();
+    await confirm(id, b.password);
+    await db.query('update users set recovery=$2 where id=$1', [id, sha(plainCode(code))]);
+    return { recovery: code };
+  },
+  'POST /others': async (_b, q) => { const { id, token } = await who(q); return { ended: (await db.query('delete from sessions where user_id=$1 and token<>$2', [id, token])).rowCount }; },
+
+  /* ---------- messages ---------- */
+  'GET /messages': async (_b, q) => {
+    const { id } = await who(q);
+    await db.query('update messages set seen=true where user_id=$1 and staff and not seen', [id]);
+    return { messages: (await db.query("select id, staff, body, (extract(epoch from at)*1000)::float8 as t from messages where user_id=$1 order by id desc limit 100", [id])).rows };
+  },
+  'POST /message': async (b, q) => {
+    const { id } = await who(q);
+    limit(`msg:${id}`, 15, 60);
+    await db.query('insert into messages(user_id,body) values($1,$2)', [id, cleanText(b.text)]);
+    return { ok: true };
+  },
+
+  /* ---------- for the person running the test ---------- */
+  'POST /admin/claim': async (b, q) => {
+    const { id } = await who(q);
+    limit(`adm:${id}`, 5, 60);
+    if (!ADMIN_CODE || !same(plainCode(b.code), plainCode(ADMIN_CODE))) throw new Fail(403, "That admin code isn't right.");
+    await db.query('update users set admin=true where id=$1', [id]);
+    return { ok: true };
+  },
+  'GET /admin/overview': async (_b, q) => {
+    await boss(q);
+    const one = async (sql: string) => (await db.query(sql)).rows[0];
+    return {
+      people: await one("select count(*)::int as total, count(*) filter (where created_at>now()-interval '7 days')::int as new, count(*) filter (where last_seen>now()-interval '7 days')::int as active, count(*) filter (where (data->>'verified')::boolean)::int as verified, count(*) filter (where blocked)::int as paused from users"),
+      money: await one("select coalesce(sum(cents) filter (where kind='add'),0)::float8 as added, coalesce(sum(cents) filter (where kind='withdraw'),0)::float8 as withdrawn, coalesce(sum(cents) filter (where kind='buy'),0)::float8 as bought, coalesce(sum(cents) filter (where kind='sell'),0)::float8 as sold, coalesce(sum(fee),0)::float8 as fees, count(*) filter (where kind in ('buy','sell'))::int as trades from ledger"),
+      top: (await db.query("select detail->>'sym' as sym, count(*)::int as n from ledger where kind='buy' group by 1 order by 2 desc, 1 limit 5")).rows,
+      days: (await db.query("select to_char(d,'YYYY-MM-DD') as day, (select count(*)::int from ledger where kind in ('buy','sell') and at>=d and at<d+interval '1 day') as n from generate_series(date_trunc('day',now())-interval '13 days', date_trunc('day',now()), interval '1 day') d")).rows,
+    };
+  },
+  /** Enough to run a test, and no more: contact details are partly hidden and holdings are not shown. */
+  'GET /admin/people': async (_b, q) => {
+    await boss(q);
+    const rows = (await db.query("select u.id::text, u.data->>'name' as name, u.login, u.admin, u.blocked, (u.data->>'verified')::boolean as verified, (extract(epoch from u.created_at)*1000)::float8 as joined, (extract(epoch from u.last_seen)*1000)::float8 as seen, (select count(*)::int from ledger l where l.user_id=u.id and kind in ('buy','sell')) as trades, (select count(*)::int from messages m where m.user_id=u.id and not staff and not seen) as unread, (select count(*)::int from messages m where m.user_id=u.id) as messages from users u order by unread desc, u.created_at desc limit 300")).rows;
+    return { people: rows.map((r) => ({ ...r, login: mask(r.login) })) };
+  },
+  'POST /admin/thread': async (b, q) => {
+    await boss(q);
+    const id = numId(b.user);
+    await db.query('update messages set seen=true where user_id=$1 and not staff and not seen', [id]);
+    return { messages: (await db.query("select id, staff, body, (extract(epoch from at)*1000)::float8 as t from messages where user_id=$1 order by id desc limit 100", [id])).rows };
+  },
+  'POST /admin/reply': async (b, q) => {
+    await boss(q);
+    if (!(await db.query('insert into messages(user_id,staff,body) select id,true,$2 from users where id=$1', [numId(b.user), cleanText(b.text)])).rowCount) throw new Fail(404, 'That account no longer exists.');
+    return { ok: true };
+  },
+  'POST /admin/pause': async (b, q) => {
+    const me = await boss(q), id = numId(b.user);
+    if (id === me) throw new Fail(400, "You can't pause your own account.");
+    const r = await db.query('update users set blocked=$2 where id=$1 and not admin', [id, b.on === true]);
+    if (!r.rowCount) throw new Fail(400, "Admin accounts can't be paused.");
+    if (b.on === true) await db.query('delete from sessions where user_id=$1', [id]);
+    return { ok: true };
+  },
   'POST /pin/check': async (b, q) => { const { id } = await who(q); await checkPin(id, b.pin); return { ok: true }; },
   'POST /pin': async (b, q) => {
     const { id } = await who(q);
@@ -222,9 +333,8 @@ const routes: Record<string, Handler> = {
   /** Removes the person, their sessions and their history. */
   'POST /delete': async (b, q, ip) => {
     limit(`ip:${ip}`, 20, 15);
-    const { id } = await who(q), r = (await db.query<Row>('select * from users where id=$1', [id])).rows[0];
-    limit(`del:${id}`, 6, 60);
-    if (!(await opens(typeof b.password === 'string' ? b.password.slice(0, 200) : '', r.pass))) throw new Fail(403, "That password isn't right.");
+    const { id } = await who(q);
+    await confirm(id, b.password);
     await db.query('delete from users where id=$1', [id]);
     return { ok: true };
   },

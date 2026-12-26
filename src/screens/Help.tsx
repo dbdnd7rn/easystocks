@@ -3,10 +3,12 @@ import { Pressable, View } from 'react-native';
 import { SUPPORT } from '../config';
 import { FAQ } from '../info';
 import { useNav } from '../nav';
+import { useStore } from '../store';
 import { C } from '../theme';
-import { Empty, Field, Icon, Page, Section, T, tap } from '../ui';
+import { Empty, Field, Icon, MorphButton, Page, Section, T, tap } from '../ui';
 
 export default function Help() {
+  const { online } = useStore();
   const nav = useNav(), [q, setQ] = useState(''), [open, setOpen] = useState(''), k = q.trim().toLowerCase();
   const list = FAQ.map(([h, xs]) => [h, xs.filter(([a, b]) => `${a} ${b}`.toLowerCase().includes(k))] as const).filter(([, xs]) => xs.length);
   return (
@@ -18,7 +20,8 @@ export default function Help() {
           {on && <T color="#3B3835" style={{ paddingBottom: 16, paddingRight: 24 }}>{b}</T>}
         </View>; })}</View>)}
       {!list.length && <Empty title={`Nothing about "${q.trim()}"`} body="Try one word, like fee or PIN." />}
-      <View style={{ backgroundColor: C.paper, borderRadius: 16, padding: 16, marginTop: 28 }}><T w="m">Talk to a person</T><T size={15} color={C.mute}>{SUPPORT || 'Contact details will be added before launch. The demo has no support team.'}</T></View>
+      <View style={{ backgroundColor: C.paper, borderRadius: 16, padding: 16, marginTop: 28 }}><T w="m">Talk to a person</T><T size={15} color={C.mute}>{online ? 'Send us a message. We read every one, but this is a small test, so a reply can take a day or two.' : SUPPORT || 'Messages work with a test account. The demo has no support team.'}</T>
+        {online && <MorphButton label="Message us" style={{ marginTop: 14 }} onPress={() => nav.navigate('Support', {})} />}</View>
     </Page>
   );
 }

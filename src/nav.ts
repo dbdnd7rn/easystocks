@@ -12,6 +12,10 @@ export type Routes = {
   Pin: undefined;
   Plans: { sym?: string };
   Alerts: { sym?: string };
+  Orders: { sym?: string };
+  Support: { user?: string; name?: string };
+  Admin: undefined;
+  Security: undefined;
   Goals: undefined;
   Grow: undefined;
   Insights: undefined;

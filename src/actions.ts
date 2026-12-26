@@ -3,7 +3,7 @@
  * and the server uses the same function for real accounts, so both follow one set of rules.
  * Nothing in an action is trusted: the server gets these from the internet.
  */
-import { Account, add, buy, MAX_ALERTS, nextDate, note, Plan, runDue, sell, Tx, uid, withdraw } from './account';
+import { Account, add, buy, MAX_ALERTS, MAX_ORDERS, Order, nextDate, note, Plan, runDue, sell, Tx, uid, withdraw } from './account';
 import { PAY_METHODS } from './config';
 import { LESSONS } from './info';
 import { priceAt, STOCKS } from './market';
@@ -14,7 +14,8 @@ export type Action =
   | { type: 'add' | 'withdraw'; cents: number; method: string }
   | { type: 'plan'; sym: string; cents: number; every: Plan['every']; soon: boolean }
   | { type: 'planOn'; id: string; on: boolean }
-  | { type: 'planDrop' | 'alertDrop' | 'goalDrop'; id: string }
+  | { type: 'planDrop' | 'alertDrop' | 'goalDrop' | 'orderDrop'; id: string }
+  | { type: 'order'; sym: string; kind: Order['kind']; cents: number; all: boolean; price: number; days: number }
   | { type: 'alert'; sym: string; price: number }
   | { type: 'goal'; name: string; cents: number; by: number }
   | { type: 'watch'; sym: string }
@@ -24,7 +25,7 @@ export type Action =
   | { type: 'verify' };
 export type Outcome = { ok: true; account: Account; tx?: Tx } | { ok: false; why: string };
 /** These ask for the PIN when one is set. */
-export const MOVES = ['buy', 'sell', 'add', 'withdraw', 'plan'];
+export const MOVES = ['buy', 'sell', 'add', 'withdraw', 'plan', 'order'];
 
 const MAX = 10_000_000; // $100,000
 const no = (why: string): Outcome => ({ ok: false, why });
@@ -49,6 +50,16 @@ export function apply(a: Account, x: Action, t: number): Outcome {
       if (a.plans.length >= 20) return no('You can have up to 20 automatic buys.');
       return yes(runDue({ ...a, plans: [...a.plans, { id: uid(), sym: x.sym, cents: x.cents, every: x.every, next: x.soon ? t : nextDate(t, x.every), on: true }] }, t));
     }
+    case 'order': {
+      if (!known(x.sym) || !['low', 'high', 'stop'].includes(x.kind) || ![7, 30, 90].includes(x.days) || typeof x.price !== 'number' || !(x.price > 0 && x.price < 1e6)) return no('Check the order and try again.');
+      const all = x.all === true && x.kind !== 'low', price = Math.round(x.price * 100) / 100, v = priceAt(x.sym, t);
+      if (!all && (!amount(x.cents) || x.cents < 100)) return no('The smallest order is $1.');
+      if (x.kind !== 'low' && !a.holdings[x.sym]) return no("You don't own this share.");
+      if (x.kind === 'high' ? price <= v : price >= v) return no(x.kind === 'high' ? 'Pick a price above the one now.' : 'Pick a price below the one now.');
+      if (a.orders.length >= MAX_ORDERS) return no(`You can have up to ${MAX_ORDERS} waiting orders.`);
+      return yes({ ...a, orders: [...a.orders, { id: uid(), sym: x.sym, kind: x.kind, cents: all ? 0 : x.cents, all, price, until: t + x.days * 86_400_000 }] });
+    }
+    case 'orderDrop': return yes({ ...a, orders: a.orders.filter((p) => p.id !== x.id) });
     case 'planOn': return yes({ ...a, plans: a.plans.map((p) => (p.id === x.id ? { ...p, on: x.on === true, next: p.next < t ? nextDate(t, p.every) : p.next } : p)) });
     case 'planDrop': return yes({ ...a, plans: a.plans.filter((p) => p.id !== x.id) });
     case 'alert': {

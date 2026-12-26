@@ -28,3 +28,5 @@ services:
         value: https://easystocks-iye9.onrender.com
       - key: INVITE_CODE
         sync: false
+      - key: ADMIN_CODE
+        sync: false

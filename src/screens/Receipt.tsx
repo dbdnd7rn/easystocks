@@ -15,10 +15,10 @@ export default function Receipt() {
   const x = useAccount().txs.find((t) => t.id === id);
   const [note, setNote] = useState('');
   if (!x) return <Page title="Receipt" onBack={() => nav.goBack()}><T>This record is no longer in the account.</T></Page>;
-  const s = x.sym ? stock(x.sym) : null, title = { buy: `Bought ${s?.name}`, sell: `Sold ${s?.name}`, add: 'Added money', withdraw: 'Withdrew money' }[x.kind];
+  const s = x.sym ? stock(x.sym) : null, title = { buy: `Bought ${s?.name}`, sell: `Sold ${s?.name}`, add: 'Added money', withdraw: 'Withdrew money', dividend: `${s?.name} dividend` }[x.kind];
   const rows: [string, string][] = [
     ['Date', `${day(x.t, now)}, ${clock(x.t)}`],
-    ...(s ? ([['Shares', shares(x.shares!)], ['Price per share', price(x.price!)], [x.kind === 'buy' ? 'Total paid' : 'Sold for', usd(x.cents)], ['Fee', usd(x.fee)], [x.kind === 'buy' ? 'Went into shares' : 'Went to your cash', usd(x.cents - x.fee)], ['How', x.auto ? 'Automatic buy' : 'By you']] as [string, string][])
+    ...(x.kind === 'dividend' ? ([['Dividend', usd(x.cents)], ['US tax, 30%', usd(x.tax ?? 0)], ['Went to your cash', usd(x.cents - (x.tax ?? 0))]] as [string, string][]) : s ? ([['Shares', shares(x.shares!)], ['Price per share', price(x.price!)], [x.kind === 'buy' ? 'Total paid' : 'Sold for', usd(x.cents)], ['Fee', usd(x.fee)], [x.kind === 'buy' ? 'Went into shares' : 'Went to your cash', usd(x.cents - x.fee)], ['How', x.auto ? 'Automatic' : 'By you']] as [string, string][])
       : ([['Amount', usd(x.cents)], ['In kwacha', mwk(x.cents)], ['Rate', `$1 = MK ${group(String(RATE))}`], [x.kind === 'add' ? 'From' : 'To', x.method!], ['Fee', 'Free']] as [string, string][])),
     ['Status', 'Done'], ['Reference', `DEMO-${x.id.slice(-8).toUpperCase()}`],
   ];

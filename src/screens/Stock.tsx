@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { holdingCents } from '../account';
 import { clock, day, money, pct, price, shares } from '../format';
 import { tr } from '../lang';
-import { dayChange, history, Point, priceAt, Range, RANGES, stock, STOCKS, swings } from '../market';
+import { dayChange, history, Point, priceAt, Range, RANGES, stock, STOCKS, swings, yieldOf } from '../market';
 import { Routes, useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C } from '../theme';
@@ -26,7 +26,7 @@ export default function StockScreen() {
   const p = picked?.v ?? priceAt(sym, now), ch = p / pts[0].v - 1, col = ch < 0 ? C.down : C.up;
   const worth = h ? holdingCents(h, priceAt(sym, now)) : 0, gain = h ? worth - h.cost : 0;
   const year = useMemo(() => history(sym, '1Y', Date.now(), 200).map((x) => x.v), [sym]);
-  const fund = s.sector === 'Funds', plans = a.plans.filter((x) => x.sym === sym).length, trades = a.txs.filter((x) => x.sym === sym).slice(0, 4);
+  const fund = s.sector === 'Funds', plans = a.plans.filter((x) => x.sym === sym).length, orders = a.orders.filter((x) => x.sym === sym).length, trades = a.txs.filter((x) => x.sym === sym && x.kind !== 'dividend').slice(0, 4);
   const like = STOCKS.filter((x) => x.sector === s.sector && x.sym !== sym).slice(0, 3);
   const watching = a.watch.includes(sym);
   return (
@@ -59,12 +59,14 @@ export default function StockScreen() {
             <T color="#3B3835" style={{ marginTop: 4, marginBottom: 6 }}>{s.about}</T>
             <Fact k={fund ? 'Run by' : 'Head office'} v={s.home} /><Fact k="Started" v={String(s.since)} />
             <Fact k="Price swings" v={swings(s)} />
+            <Fact k="Dividend, sample" v={yieldOf(sym) ? `${(yieldOf(sym) * 100).toFixed(1)}% a year, before tax` : s.country === 'US' || fund ? 'None' : 'Not in the demo'} />
             <Fact k="Lowest this year" v={price(Math.min(...year))} />
             <Fact k="Highest this year" v={price(Math.max(...year))} />
             <Fact k="Smallest order" v="$1" last />
           </View>
           <View style={{ marginTop: 20 }}>
             <Line title="Buy automatically" sub={plans ? `${plans} running` : 'Every week or month'} mid={Chev} onPress={() => nav.navigate('Plans', plans ? {} : { sym })} />
+            <Line title="Wait for a price" sub={orders ? `${orders} waiting` : 'Buy or sell when it gets there'} mid={Chev} onPress={() => nav.navigate('Orders', { sym })} />
             <Line title={fund ? 'What is a fund?' : s.country !== 'US' ? 'Dollars and kwacha' : 'Why prices fall'} sub="Short lesson" mid={Chev} last onPress={() => nav.navigate('Info', { id: fund ? 'fund' : s.country !== 'US' ? 'kwacha' : 'fall' })} />
           </View>
           {!!trades.length && <View style={{ marginTop: 28 }}><Section title="Your trades" />

@@ -9,7 +9,7 @@ import { useAccount, useStore } from '../store';
 import { C } from '../theme';
 import { Icon, IconName, Line, Link, Pill, T, useTop } from '../ui';
 
-const LOOK: Record<Tx['kind'], [IconName, string]> = { buy: ['up', 'Bought'], sell: ['down', 'Sold'], add: ['plus', 'Added money'], withdraw: ['minus', 'Withdrew'] };
+const LOOK: Record<Tx['kind'], [IconName, string]> = { buy: ['up', 'Bought'], sell: ['down', 'Sold'], add: ['plus', 'Added money'], withdraw: ['minus', 'Withdrew'], dividend: ['plus', 'Dividend'] };
 const SHOW = ['All', 'Shares', 'Money'] as const;
 
 export default function Activity() {
@@ -26,9 +26,9 @@ export default function Activity() {
       </>}
       renderSectionHeader={({ section }) => <T size={14} w="m" color={C.mute} style={{ marginTop: 22 }}>{section.title}</T>}
       renderItem={({ item: x, index, section }) => {
-        const [icon, word] = LOOK[x.kind], plus = x.kind === 'sell' || x.kind === 'add', v = x.kind === 'sell' ? x.cents - x.fee : x.cents;
-        return <Line left={<View style={st.dot}><Icon name={icon} size={19} /></View>} title={x.sym ? tr(`${word} {x}`, stock(x.sym).name) : word}
-          sub={x.sym ? `${x.auto ? 'Automatic, ' : ''}${shares(x.shares!)} at ${price(x.price!)}` : `${x.method}, ${clock(x.t)}`} right={hidden ? '••••' : money(plus ? v : -v, cur, true)} rcolor={plus ? C.up : C.ink} rsub={x.sym ? clock(x.t) : undefined}
+        const [icon, word] = LOOK[x.kind], plus = x.kind !== 'buy' && x.kind !== 'withdraw', v = plus ? x.cents - x.fee - (x.tax ?? 0) : x.cents;
+        return <Line left={<View style={st.dot}><Icon name={icon} size={19} /></View>} title={x.kind === 'dividend' ? `${stock(x.sym!).name} dividend` : x.sym ? tr(`${word} {x}`, stock(x.sym).name) : word}
+          sub={x.kind === 'dividend' ? 'After US tax' : x.sym ? `${x.auto ? 'Automatic, ' : ''}${shares(x.shares!)} at ${price(x.price!)}` : `${x.method}, ${clock(x.t)}`} right={hidden ? '••••' : money(plus ? v : -v, cur, true)} rcolor={plus ? C.up : C.ink} rsub={x.sym ? clock(x.t) : undefined}
           last={index === section.data.length - 1} onPress={() => nav.navigate('Receipt', { id: x.id })} />;
       }}
       ListEmptyComponent={<View style={{ paddingVertical: 32, gap: 6 }}><T size={18} w="m">Nothing here yet</T><T color={C.mute}>Money you add and shares you buy will show up here.</T></View>} />

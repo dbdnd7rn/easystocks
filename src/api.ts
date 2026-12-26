@@ -32,6 +32,9 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: object, wait
 }
 const uuid = () => Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join('-');
 
+export type Msg = { id: string; staff: boolean; body: string; t: number };
+export type Person = { id: string; name: string; login: string; admin: boolean; blocked: boolean; verified: boolean; joined: number; seen: number | null; trades: number; unread: number; messages: number };
+export type Overview = { people: { total: number; new: number; active: number; verified: number; paused: number }; money: { added: number; withdrawn: number; bought: number; sold: number; fees: number; trades: number }; top: { sym: string; n: number }[]; days: { day: string; n: number }[] };
 type In = { token: string; account: Account; recovery?: string };
 export const api = {
   /** The free server sleeps when nobody uses it. This starts it early. */
@@ -40,9 +43,18 @@ export const api = {
   logIn: (login: string, password: string) => call<In>('POST', '/login', { login, password }),
   recover: (login: string, code: string, password: string) => call<In>('POST', '/recover', { login, code, password }),
   logOut: () => call<object>('POST', '/logout', {}, 8000),
-  me: () => call<{ account: Account }>('GET', '/me'),
+  me: () => call<{ account: Account; admin: boolean; unread: number }>('GET', '/me'),
   checkPin: (pin: string) => call<object>('POST', '/pin/check', { pin }),
   setPin: (pin: string | null, old?: string) => call<{ on: boolean }>('POST', '/pin', { pin, old }),
+  password: (old: string, password: string) => call<object>('POST', '/password', { old, password }),
+  recovery: (password: string) => call<{ recovery: string }>('POST', '/recovery', { password }),
+  others: () => call<{ ended: number }>('POST', '/others', {}),
+  messages: (user?: string) => (user ? call<{ messages: Msg[] }>('POST', '/admin/thread', { user }) : call<{ messages: Msg[] }>('GET', '/messages')),
+  send: (text: string, user?: string) => (user ? call<object>('POST', '/admin/reply', { user, text }) : call<object>('POST', '/message', { text })),
+  claim: (code: string) => call<object>('POST', '/admin/claim', { code }),
+  overview: () => call<Overview>('GET', '/admin/overview'),
+  people: () => call<{ people: Person[] }>('GET', '/admin/people'),
+  pause: (user: string, on: boolean) => call<object>('POST', '/admin/pause', { user, on }),
   remove: (password: string) => call<object>('POST', '/delete', { password }),
   /** A dropped connection is retried with the same key, so an order can never go through twice. */
   act: async (action: Action, pin?: string) => {

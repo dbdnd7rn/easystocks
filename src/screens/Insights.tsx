@@ -39,7 +39,7 @@ export default function Insights() {
         {[x.best, x.worst].filter((v, i, l) => l.indexOf(v) === i).map((v) => <Line key={v.sym} left={<Tile sym={v.sym} />} title={stock(v.sym).name} sub="Since you bought, after fees" right={pct(v.pct)} rcolor={v.pct < 0 ? C.down : C.up} rsub={show(v.gain, true)} onPress={() => nav.navigate('Stock', { sym: v.sym })} />)}
       </View>
       <View style={{ marginTop: 28 }}>
-        <Section title="Costs" /><Fact k="Fees paid so far" v={show(x.fees)} /><Fact k="Buys and sells" v={String(x.trades)} />
+        <Section title="Costs and income" /><Fact k="Dividends, after US tax" v={show(x.dividends)} /><Fact k="Fees paid so far" v={show(x.fees)} /><Fact k="Buys and sells" v={String(x.trades)} />
         <Line title="Monthly statements" mid={Chev} last onPress={() => nav.navigate('Statement')} />
       </View>
     </Page>

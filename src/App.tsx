@@ -6,13 +6,18 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { APP_NAME } from './config';
 import { Routes } from './nav';
 import Amount from './screens/Amount';
 import Auth from './screens/Auth';
 import Info from './screens/Info';
+import Admin from './screens/Admin';
+import Orders from './screens/Orders';
+import Security from './screens/Security';
+import Support from './screens/Support';
+import { AskPin } from './screens/AskPin';
 import Verify from './screens/Verify';
 import Pin from './screens/Pin';
 import Plans from './screens/Plans';
@@ -38,7 +43,7 @@ const Stack = createNativeStackNavigator<Routes>();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.white } };
 
 function Root() {
-  const { ready, kicked, problem } = useStore(), top = useTop();
+  const { ready, kicked, problem, locked, unlock, touch, account } = useStore(), top = useTop();
   useEffect(() => { if (kicked && navRef.isReady()) navRef.reset({ index: 0, routes: [{ name: 'Auth' }] }); }, [kicked]);
   const [fonts, fontError] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold });
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -48,6 +53,7 @@ function Root() {
   return (
     <View style={{ flex: 1, backgroundColor: NATIVE ? C.black : '#D9D6D1', alignItems: 'center', justifyContent: 'center' }}>
       <View style={[{ flex: 1, width: '100%', backgroundColor: C.black, overflow: 'hidden' }, !NATIVE && { maxWidth: 440 }]}
+        onStartShouldSetResponderCapture={() => { touch(); return false; }}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setSize((s) => (s && s.w === w && s.h === h ? s : { w, h })); }}>
         {go && size && (
           <Frame.Provider value={size}>
@@ -58,6 +64,10 @@ function Root() {
                 <Stack.Screen name="Stock" component={StockScreen} />
                 <Stack.Screen name="Amount" component={Amount} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="Info" component={Info} />
+                <Stack.Screen name="Admin" component={Admin} />
+                <Stack.Screen name="Orders" component={Orders} />
+                <Stack.Screen name="Security" component={Security} />
+                <Stack.Screen name="Support" component={Support} />
                 <Stack.Screen name="Verify" component={Verify} />
                 <Stack.Screen name="Pin" component={Pin} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="Plans" component={Plans} />
@@ -73,6 +83,7 @@ function Root() {
                 <Stack.Screen name="Help" component={Help} />
               </Stack.Navigator>
             </NavigationContainer>
+            {locked && <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}><AskPin title={`Hello ${account?.name ?? ''}`} sub="Enter your PIN to open EasyStocks" onOk={unlock} /></View>}
             {!!problem && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, top: top + 6, backgroundColor: C.raised, borderRadius: 16, padding: 14 }}><T size={15} color={C.white} style={{ textAlign: 'center' }}>{problem}</T></View>}
           </Frame.Provider>
         )}
@@ -80,6 +91,21 @@ function Root() {
     </View>
   );
 }
+/** If a screen ever crashes, people see this instead of a blank page. */
+class Safe extends React.Component<{ children: React.ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return (
+      <View style={{ flex: 1, backgroundColor: C.black, justifyContent: 'center', padding: 28, gap: 12 }}>
+        <Text style={{ color: C.white, fontSize: 26 }}>Something broke on this screen</Text>
+        <Text style={{ color: C.muteOnBlack, fontSize: 16, lineHeight: 23 }}>Your account is safe. Go back to the start and try again.</Text>
+        <Pressable accessibilityRole="button" onPress={() => this.setState({ broken: false })} style={{ backgroundColor: C.white, borderRadius: 28, height: 56, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}><Text style={{ fontSize: 16 }}>Back to the start</Text></Pressable>
+      </View>
+    );
+  }
+}
 export default function App() {
-  return <SafeAreaProvider><StoreProvider><Root /></StoreProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><Safe><StoreProvider><Root /></StoreProvider></Safe></SafeAreaProvider>;
 }

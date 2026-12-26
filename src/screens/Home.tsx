@@ -15,7 +15,7 @@ const QUICK: [IconName, string, string][] = [['repeat', 'Auto-buy', 'Plans'], ['
 
 export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, search?: boolean) => void }) {
   const nav = useNav(), top = useTop(), { w, h } = useFrame();
-  const { now, cur, setCur, hidden } = useStore();
+  const { now, cur, setCur, hidden, unread, admin } = useStore();
   const a = useAccount();
   const total = a.cash + sharesCents(a, now);
   const gain = total - netAdded(a);
@@ -93,6 +93,7 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
                     <View style={[st.check, ok && { backgroundColor: C.black }]}>{ok && <Icon name="check" size={14} color={C.white} sw={2.6} />}</View>
                     <T w="m" color={ok ? C.mute : C.ink} style={{ flex: 1 }}>{label}</T>{!ok && Chev}
                   </Pressable>))}</View></View>)}
+            {!!unread && <Pressable accessibilityRole="button" onPress={() => { tap(); if (admin) nav.navigate('Admin'); else nav.navigate('Support', {}); }} style={[st.todo, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}><T w="m" style={{ flex: 1 }}>{admin ? `${unread} new ${unread === 1 ? 'message' : 'messages'} from customers` : 'You have a reply from EasyStocks'}</T>{Chev}</Pressable>}
             {held.length ? (
               <>
                 <Section title="Your shares" action="Find more" onAction={() => go('Market')} />

@@ -125,3 +125,18 @@ export function usMarket(now: number) {
   const name = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][next];
   return { open, opens, closes, day: name, today: work && mins < 570 };
 }
+
+/** Sample yearly dividends, as a share of the price. Only US companies and US-listed funds, so one tax rate fits all. */
+const YIELD: Record<string, number> = {
+  AAPL: 0.004, MSFT: 0.007, GOOGL: 0.003, META: 0.003, CRM: 0.006, F: 0.045, GM: 0.007, KO: 0.029, PEP: 0.039, MCD: 0.024, SBUX: 0.028, NKE: 0.024, WMT: 0.008, COST: 0.006, PG: 0.029,
+  DIS: 0.009, V: 0.008, MA: 0.005, JPM: 0.019, JNJ: 0.025, PFE: 0.068, LLY: 0.006, XOM: 0.034, CVX: 0.045, CAT: 0.01, VOO: 0.012, VTI: 0.012, QQQ: 0.005, VT: 0.018, EZA: 0.03,
+};
+export const yieldOf = (sym: string) => YIELD[sym] ?? 0;
+const QUARTER = 91 * DAY;
+/** The sample payment days of a share after `from`, up to and including `to`. Four a year, on a different day for each share. */
+export function payDays(sym: string, from: number, to: number) {
+  if (!yieldOf(sym)) return [];
+  const shift = (Math.abs(seedOf(sym)) % 91) * DAY + 14 * 3_600_000, out: number[] = [];
+  for (let t = Math.ceil((from + 1 - shift) / QUARTER) * QUARTER + shift; t <= to && out.length < 60; t += QUARTER) out.push(t);
+  return out;
+}
