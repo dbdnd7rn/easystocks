@@ -81,7 +81,9 @@ export const INFO: Record<string, Doc> = {
     ['Complaints', 'The live service needs a clear complaints process and a named contact. This part is still to be written.'],
   ] },
   privacy: { title: 'Your privacy', draft: true, body: [
-    ['What this demo keeps', 'Your name, settings and pretend trades are saved only on this phone or browser. They are not sent to us. The email, phone number and password you type are not saved.'],
+    ['The demo account', 'Its name, settings and pretend trades are saved only on this phone or browser. They are not sent to us.'],
+    ['Test accounts', 'If you create a test account, our server keeps your name, your email or phone number, a scrambled copy of your password and PIN, and your pretend trades. The server is in Germany and is run by a company called Render.'],
+    ['Deleting it', 'Open Profile and choose "Delete my account". Your details and history are removed from our server straight away. This is a short test, so we may also clear all test accounts when it ends.'],
     ['What the live service would need', 'By law we would have to check who you are. That means your name, contact details, an ID document, and where your money comes from.'],
     ['Who would see it', 'Only the companies needed to run your account, such as the broker and the payment provider, and authorities when the law requires it. We would not sell it.'],
     ['Your rights', "Malawi's Data Protection Act, 2024 gives you rights over your personal data. The Malawi Communications Regulatory Authority (MACRA) oversees it."],
@@ -141,7 +143,8 @@ export const FAQ: [string, [string, string][]][] = [
     ['Is EasyStocks licensed?', 'Not yet. It cannot accept real money until the Reserve Bank of Malawi approves it.'],
     ['Who will hold my shares?', 'A licensed broker, not EasyStocks. No broker has been signed yet.'],
     ['What if the US broker fails?', 'US brokers that belong to SIPC have protection of up to $500,000 per customer, including up to $250,000 in cash. It does not cover falling prices. How it applies to EasyStocks customers will depend on the broker we sign.'],
-    ['I forgot my PIN', 'In the demo, open Profile and load the sample account again. In the live app you would prove who you are first, then choose a new PIN.'],
+    ['I forgot my PIN', 'In the demo, open Profile and load the sample account again. With a test account, log out, tap "Forgot password" and use your recovery code. That also removes the PIN.'],
+    ['I forgot my password', 'Tap "Forgot password" on the login page and type the recovery code you saved when you created the account. Without the code we cannot let you back in during the test.'],
     ['Someone asked for my PIN', 'Do not share it. EasyStocks will never ask for your PIN or password.'],
   ]],
 ];

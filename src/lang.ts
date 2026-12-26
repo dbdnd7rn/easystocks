@@ -9,9 +9,8 @@ export const setLang = (l: Lang) => { lang = l; };
 
 const NY: Record<string, string> = {
   // getting in
-  'Log in': 'Lowani', 'Create account': 'Tsegulani akaunti', 'New here?': 'Ndinu watsopano?', 'Have an account?': 'Muli ndi akaunti kale?',
+  'Log in': 'Lowani', 'Create account': 'Tsegulani akaunti', 'Have an invite?': 'Mwaitanidwa?', 'Try the demo': 'Yesani zoyeserera', 'Forgot password': 'Mwaiwala mawu achinsinsi?', 'Have an account?': 'Muli ndi akaunti kale?',
   'Welcome back': 'Takulandiraninso', 'Start with $1': 'Yambani ndi $1', 'Email or phone number': 'Imelo kapena nambala ya foni', Password: 'Mawu achinsinsi', 'Your name': 'Dzina lanu',
-  "This is a demo, so don't use a real password.": 'Izi ndi zoyeserera, musalembe mawu achinsinsi enieni.',
   'Own a piece of big companies from $1': 'Khalani ndi gawo la makampani aakulu kuyambira $1',
   // home
   Home: 'Kunyumba', Market: 'Msika', Activity: 'Zochitika', Profile: 'Akaunti', 'Hello {x}': 'Moni {x}', 'Demo balance': 'Ndalama zoyeserera', '{x}, tap to switch': '{x}, dinani kuti musinthe',
@@ -43,7 +42,7 @@ const NY: Record<string, string> = {
   // profile
   Account: 'Akaunti', 'Your money': 'Ndalama zanu', Settings: 'Zokonda', 'Help and rules': 'Thandizo ndi malamulo', 'Language': 'Chilankhulo', 'Show balances in kwacha': 'Onetsani ndalama mu kwacha', 'Hide balances': 'Bisani ndalama',
   'Log out': 'Tulukani', Statements: 'Malipoti a akaunti', 'Price alerts': 'Machenjezo a mtengo', Notifications: 'Zidziwitso', 'Fees and safety': 'Zolipiritsa ndi chitetezo', 'Help centre': 'Thandizo',
-  'Risks of investing': 'Zoopsa za kugula magawo', 'PIN lock': 'PIN yotetezera', 'Demo account': 'Akaunti yoyeserera', 'Not licensed yet': 'Tilibe laisensi pano',
+  'Risks of investing': 'Zoopsa za kugula magawo', 'PIN lock': 'PIN yotetezera', 'Demo account, on this phone only': 'Akaunti yoyeserera, pa foni ino yokha', 'Test account, saved online': 'Akaunti yoyeserera, yosungidwa pa intaneti', 'Not licensed yet': 'Tilibe laisensi pano',
 };
 /** Translate a fixed text, filling {x} if given. */
 export function tr(s: string, x?: string) {

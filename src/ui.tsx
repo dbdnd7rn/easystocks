@@ -289,18 +289,21 @@ export const Chev = <Icon name="next" size={18} color={C.mute} />;
 export const Empty = ({ title, body }: { title: string; body: string }) => <View style={{ paddingVertical: 24, gap: 6 }}><T size={18} w="m">{title}</T><T color={C.mute}>{body}</T></View>;
 
 /** Four-digit PIN on black. onFull returns a message to show, or nothing when it is accepted. */
-export function PinPad({ title, sub, onFull }: { title: string; sub?: string; onFull: (pin: string) => string | void }) {
+export function PinPad({ title, sub, onFull }: { title: string; sub?: string; onFull: (pin: string) => string | void | Promise<string | void> }) {
   const [v, setV] = useState('');
   const [bad, setBad] = useState('');
+  const [wait, setWait] = useState(false);
   const shake = useRef(new Animated.Value(0)).current;
   const press = (k: string) => {
+    if (wait || v.length === 4) return;
     tap(); setBad('');
     if (k === 'x') return setV(v.slice(0, -1));
     const n = (v + k).slice(0, 4);
     setV(n);
-    if (n.length === 4) setTimeout(() => {
-      const why = onFull(n);
-      setV('');
+    if (n.length === 4) setTimeout(async () => {
+      setWait(true);
+      const why = await onFull(n);
+      setWait(false); setV('');
       if (why) { setBad(why); shake.setValue(0); Animated.sequence([1, -1, 1, 0].map((x) => Animated.timing(shake, { toValue: x, duration: ms(60), useNativeDriver: NATIVE }))).start(); }
     }, 140);
   };
@@ -308,7 +311,7 @@ export function PinPad({ title, sub, onFull }: { title: string; sub?: string; on
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
         <T size={28} w="m" color={C.white} style={{ textAlign: 'center' }}>{title}</T>
-        <T size={15} color={bad ? C.downOnBlack : C.muteOnBlack} style={{ marginTop: 8, textAlign: 'center' }} accessibilityLiveRegion="polite">{bad || sub || ' '}</T>
+        <T size={15} color={bad ? C.downOnBlack : C.muteOnBlack} style={{ marginTop: 8, textAlign: 'center' }} accessibilityLiveRegion="polite">{wait ? 'Checking' : bad || sub || ' '}</T>
         <Animated.View accessibilityLabel={`${v.length} of 4 digits entered`} style={{ flexDirection: 'row', gap: 18, marginTop: 28, transform: [{ translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-10, 10] }) }] }}>
           {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: C.white, backgroundColor: i < v.length ? C.white : 'transparent' }} />)}
         </Animated.View>

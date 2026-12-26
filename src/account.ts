@@ -32,8 +32,8 @@ export const upgrade = (a: Partial<Account> | null): Account | null =>
 export const holdingCents = (h: Holding, price: number) => Math.round(h.shares * price * 100);
 
 let n = 0;
-const make = (t: number, x: Omit<Tx, 'id' | 't'>): Tx => ({ id: `${t}-${n++}`, t, ...x });
-export const uid = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
+const make = (t: number, x: Omit<Tx, 'id' | 't'>): Tx => ({ id: `${uid()}`, t, ...x });
+export const uid = () => `${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const push = (a: Account, tx: Tx, patch: Partial<Account>): Result =>
   ({ ok: true, tx, account: { ...a, ...patch, txs: [tx, ...a.txs].sort((p, q) => q.t - p.t) } });
 

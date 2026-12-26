@@ -7,9 +7,10 @@ import { Chev, Circ, Empty, Line, Page, T, Tile } from '../ui';
 import { View } from 'react-native';
 
 export default function Notes() {
-  const nav = useNav(), { notes } = useAccount(), { edit, now } = useStore();
+  const nav = useNav(), { notes } = useAccount(), { act, now } = useStore();
   const [fresh] = useState(() => new Set(notes.filter((n) => !n.read).map((n) => n.id)));
-  useEffect(() => { if (fresh.size) edit((a) => ({ ...a, notes: a.notes.map((n) => (n.read ? n : { ...n, read: true })) })); }, [fresh, edit]);
+  useEffect(() => { if (fresh.size) void act({ type: 'read' }); /* once, on opening */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <Page title="Notifications" onBack={() => nav.goBack()}>
       {!notes.length && <Empty title="Nothing here yet" body="Automatic buys, price alerts and account news show up here." />}

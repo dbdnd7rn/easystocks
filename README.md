@@ -38,3 +38,18 @@ Login and sign up, ID check (demo), PIN, 50 companies and funds, buy and sell fr
 - Swap `priceAt()` and `history()` in `src/market.ts` for the broker's market data.
 - Move `buy()`, `sell()`, `add()` and `withdraw()` from `src/account.ts` to your own server, which talks to the broker and the payment provider. **Never put broker API keys in the app**: anyone can pull them out of it.
 - Don't accept real money before the Reserve Bank of Malawi has approved it.
+
+## The test server
+
+`server/` holds accounts, sign-in and pretend trading. It runs `src/actions.ts`, the same rules the app uses.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | Postgres address |
+| `INVITE_CODE` | People need this to create an account. Never put it in the code |
+| `ORIGINS` | Web addresses allowed to call the server, separated by commas |
+
+Build: `cd server && npm ci --include=dev && npm run build`. Start: `node server/dist/index.js`.
+Test: start it with `INVITE_CODE=TEST-INVITE` and a throwaway database, then `node server/test.mjs http://localhost:10000`.
+
+It is for a small test only: no backups, no email, and prices are made up.

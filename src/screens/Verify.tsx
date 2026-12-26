@@ -1,7 +1,6 @@
 /** Identity check, shown the way the live app would do it. Nothing is collected: the ID photo is a drawing. */
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { note } from '../account';
 import { useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C, ms } from '../theme';
@@ -11,7 +10,7 @@ const same = (xs: string[]) => xs.map((x) => [x, x] as [string, string]);
 const DISTRICTS = ['Blantyre', 'Lilongwe', 'Mzuzu', 'Zomba', 'Mangochi', 'Kasungu', 'Salima', 'Karonga', 'Somewhere else'];
 
 export default function Verify() {
-  const nav = useNav(), a = useAccount(), { edit } = useStore();
+  const nav = useNav(), a = useAccount(), { act } = useStore();
   const [step, setStep] = useState(0);
   const [adult, setAdult] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -28,10 +27,7 @@ export default function Verify() {
   const next = () => {
     if (step < 3) return setStep(step + 1);
     setBusy(true);
-    setTimeout(() => {
-      edit((x) => note({ ...x, verified: true }, Date.now(), 'Identity verified', 'You can now withdraw money. This was a demo check, so no ID was collected.'));
-      cheer(); nav.goBack();
-    }, ms(1500));
+    setTimeout(async () => { const r = await act({ type: 'verify' }); if (r.ok) { cheer(); nav.goBack(); } else setBusy(false); }, ms(1200));
   };
   if (a.verified && !busy) return (
     <Page title="You're verified" sub="Demo check, no ID was collected" onBack={() => nav.goBack()}>

@@ -9,10 +9,10 @@ import { cheer, Icon, MorphButton, Page, T, tap } from '../ui';
 
 export default function Info() {
   const { id } = useRoute<RouteProp<Routes, 'Info'>>().params, nav = useNav(), x = INFO[id];
-  const { edit, account } = useStore(), { lessons } = useAccount();
+  const { act, account } = useStore(), { lessons } = useAccount();
   const [pick, setPick] = useState<number | null>(null);
   const next = LESSONS[LESSONS.indexOf(id) + 1], right = pick === x.quiz?.right;
-  const choose = (i: number) => { tap(); setPick(i); if (i === x.quiz!.right) { cheer(); if (account && !lessons.includes(id)) edit((a) => ({ ...a, lessons: [...a.lessons, id] })); } };
+  const choose = (i: number) => { tap(); setPick(i); if (i === x.quiz!.right) { cheer(); if (account && !lessons.includes(id)) void act({ type: 'lesson', id }); } };
   return (
     <Page title={x.title} sub={x.time ? `${x.time} read` : x.draft ? 'Draft. A lawyer still needs to check this' : undefined} onBack={() => nav.goBack()}
       foot={x.quiz && right ? <MorphButton label={next ? 'Next lesson' : 'Back to lessons'} onPress={() => (next ? nav.replace('Info', { id: next }) : nav.goBack())} /> : undefined}>

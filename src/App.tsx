@@ -1,7 +1,7 @@
 import { InstrumentSans_400Regular } from '@expo-google-fonts/instrument-sans/400Regular';
 import { InstrumentSans_500Medium } from '@expo-google-fonts/instrument-sans/500Medium';
 import { InstrumentSans_600SemiBold } from '@expo-google-fonts/instrument-sans/600SemiBold';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -30,14 +30,16 @@ import Main from './screens/Main';
 import StockScreen from './screens/Stock';
 import { StoreProvider, useStore } from './store';
 import { C, NATIVE } from './theme';
-import { Frame } from './ui';
+import { Frame, T, useTop } from './ui';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+const navRef = createNavigationContainerRef<Routes>();
 const Stack = createNativeStackNavigator<Routes>();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.white } };
 
 function Root() {
-  const { ready } = useStore();
+  const { ready, kicked, problem } = useStore(), top = useTop();
+  useEffect(() => { if (kicked && navRef.isReady()) navRef.reset({ index: 0, routes: [{ name: 'Auth' }] }); }, [kicked]);
   const [fonts, fontError] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold });
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const go = ready && (fonts || !!fontError) && !!size;
@@ -49,7 +51,7 @@ function Root() {
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setSize((s) => (s && s.w === w && s.h === h ? s : { w, h })); }}>
         {go && size && (
           <Frame.Provider value={size}>
-            <NavigationContainer theme={theme} documentTitle={{ formatter: () => APP_NAME }}>
+            <NavigationContainer ref={navRef} theme={theme} documentTitle={{ formatter: () => APP_NAME }}>
               <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }}>
                 <Stack.Screen name="Auth" component={Auth} options={{ animation: 'none', gestureEnabled: false }} />
                 <Stack.Screen name="Main" component={Main} options={{ animation: 'none', gestureEnabled: false }} />
@@ -71,6 +73,7 @@ function Root() {
                 <Stack.Screen name="Help" component={Help} />
               </Stack.Navigator>
             </NavigationContainer>
+            {!!problem && <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, top: top + 6, backgroundColor: C.raised, borderRadius: 16, padding: 14 }}><T size={15} color={C.white} style={{ textAlign: 'center' }}>{problem}</T></View>}
           </Frame.Provider>
         )}
       </View>

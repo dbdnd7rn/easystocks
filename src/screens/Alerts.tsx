@@ -1,7 +1,7 @@
 import { RouteProp, useRoute } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Alert, MAX_ALERTS, uid } from '../account';
+import { Alert, MAX_ALERTS } from '../account';
 import { pct, price } from '../format';
 import { priceAt, stock } from '../market';
 import { Routes, useNav } from '../nav';
@@ -11,13 +11,13 @@ import { cheer, Choose, Empty, Field, IconBtn, MorphButton, Page, Section, T, Ti
 
 export default function Alerts() {
   const sym = useRoute<RouteProp<Routes, 'Alerts'>>().params?.sym;
-  const nav = useNav(), a = useAccount(), { edit, now } = useStore();
+  const nav = useNav(), a = useAccount(), { act, now, online } = useStore();
   const p = sym ? priceAt(sym, now) : 0;
   const [val, setVal] = useState(sym ? (Math.round(p * 95) / 100).toFixed(2) : '');
   const [by, setBy] = useState<number | null>(-5);
   const target = Number(val), good = /^\d+(\.\d{0,2})?$/.test(val) && target > 0 && Math.abs(target - p) >= 0.01, full = a.alerts.length >= MAX_ALERTS;
   const dir: Alert['dir'] = target > p ? 'above' : 'below';
-  const save = () => { edit((x) => ({ ...x, alerts: [...x.alerts, { id: uid(), sym: sym!, dir, price: target }] })); cheer(); };
+  const save = () => { void act({ type: 'alert', sym: sym!, price: target }); cheer(); };
   return (
     <Page title="Price alerts" sub={sym ? `${stock(sym).name} is ${price(p)} now` : 'We tell you when a price is reached'} onBack={() => nav.goBack()}
       foot={sym ? <MorphButton label={full ? `You have ${MAX_ALERTS} alerts, the most allowed` : good ? `Tell me when it's ${dir} ${price(target)}` : 'Enter a different price'} disabled={!good || full} onPress={save} /> : undefined}>
@@ -33,10 +33,10 @@ export default function Alerts() {
         <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Tile sym={x.sym} />
           <View style={{ flex: 1 }}><T w="m" numberOfLines={1}>{stock(x.sym).name}</T><T size={14} color={C.mute}>{`When ${x.dir} ${price(x.price)}, now ${price(priceAt(x.sym, now))}`}</T></View>
-          <IconBtn name="trash" label="Remove" onPress={() => edit((y) => ({ ...y, alerts: y.alerts.filter((z) => z.id !== x.id) }))} />
+          <IconBtn name="trash" label="Remove" onPress={() => void act({ type: 'alertDrop', id: x.id })} />
         </View>
       ))}
-      <T size={14} color={C.mute} style={{ marginTop: 16 }}>In this demo, alerts are checked while the app is open.</T>
+      <T size={14} color={C.mute} style={{ marginTop: 16 }}>{online ? 'The test server checks these every minute while it is awake.' : 'In the demo, alerts are checked while the app is open.'}</T>
     </Page>
   );
 }

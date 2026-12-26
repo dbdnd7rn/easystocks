@@ -32,7 +32,8 @@
           "imageWidth": 80,
           "backgroundColor": "#000000"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "backgroundColor": "#000000"
   }

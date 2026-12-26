@@ -1,4 +1,7 @@
 // Everything you are likely to change lives here.
+/** The test server. Set EXPO_PUBLIC_API_URL to use another one while developing. */
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://API_ADDRESS';
+
 export const APP_NAME = 'EasyStocks';
 export const TAGLINE = 'Own a piece of big companies from $1';
 export const DEMO_NAME = 'Chisomo';

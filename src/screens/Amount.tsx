@@ -3,7 +3,7 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { add, buy, feeFor, holdingCents, quoteBuy, Result, scramble, sell, toCents, toMwk, Tx, withdraw } from '../account';
+import { feeFor, holdingCents, quoteBuy, toCents, toMwk, Tx } from '../account';
 import { FEE, MIN_CENTS, PAY_METHODS, RATE } from '../config';
 import { Cur, group, money, mwk, price, shares, usd } from '../format';
 import { tr } from '../lang';
@@ -11,14 +11,15 @@ import { priceAt, stock } from '../market';
 import { Routes, useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C, ms } from '../theme';
-import { cheer, Cover, CURVE, Fact, Icon, IconBtn, Link, MorphButton, move, Page, Pill, PinPad, T, tap, useBottom, useFrame, useTop } from '../ui';
+import { AskPin } from './AskPin';
+import { cheer, Cover, CURVE, Fact, Icon, IconBtn, Link, MorphButton, move, Page, Pill, T, tap, useBottom, useFrame, useTop } from '../ui';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'x'];
 
 export default function Amount() {
   const { mode, sym } = useRoute<RouteProp<Routes, 'Amount'>>().params;
   const nav = useNav(), { w, h } = useFrame(), top = useTop(), bottom = useBottom();
-  const { now, run } = useStore();
+  const { now, act } = useStore();
   const a = useAccount();
   const cashMode = mode === 'add' || mode === 'withdraw';
   const [cur, setCur] = useState<Cur>(cashMode ? 'MWK' : 'USD');
@@ -30,7 +31,7 @@ export default function Amount() {
   const [err, setErr] = useState('');
   const [tx, setTx] = useState<Tx | null>(null);
   const [ask, setAsk] = useState(false);
-  const tries = useRef(0);
+
 
   const s = sym ? stock(sym) : null;
   const p = sym ? priceAt(sym, now) : 0;
@@ -81,15 +82,16 @@ export default function Amount() {
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const check = () => { setErr(''); setStep('check'); move(sheet, 1, 380).start(); };
   const unCheck = () => { if (!busy) move(sheet, 0, 240).start(() => setStep('type')); };
-  const confirm = () => {
+  const confirm = (pin?: string) => {
     setBusy(true); setErr('');
-    setTimeout(() => {
+    setTimeout(async () => {
       if (!alive.current) return;
-      const r: Result = run((acc, t) => mode === 'buy' ? buy(acc, sym!, cents, t) : mode === 'sell' ? sell(acc, sym!, cents, all, t) : mode === 'add' ? add(acc, cents, method, t) : withdraw(acc, cents, method, t));
-      if (!r.ok) { setBusy(false); setErr(r.why); return; }
+      const r = await act(mode === 'buy' ? { type: 'buy', sym: sym!, cents } : mode === 'sell' ? { type: 'sell', sym: sym!, cents, all } : { type: mode, cents, method }, pin);
+      if (!alive.current) return;
+      if (!r.ok || !r.tx) { setBusy(false); setErr(r.ok ? 'Something went wrong. Check your activity.' : r.why); return; }
       setTx(r.tx);
       move(y, h, 760, 0, Easing.inOut(Easing.cubic)).start(() => { cheer(); setStep('done'); move(done, 1, 450).start(); });
-    }, ms(1200));
+    }, ms(900));
   };
   // Show exactly what they typed: MK 10,000 stays MK 10,000.
   const paid = mode === 'add' && cur === 'MWK' && exact === null ? label : mwk(cents);
@@ -101,17 +103,7 @@ export default function Amount() {
       <T>Before money leaves an account, we have to know it is going to its owner. It takes about a minute, and the demo does not collect any ID.</T>
     </Page>
   );
-  if (ask) return (
-    <View style={{ flex: 1, backgroundColor: C.black, paddingTop: top + 8, paddingBottom: bottom, paddingHorizontal: 20 }}>
-      <StatusBar style="light" /><IconBtn dark name="close" label="Close" onPress={() => setAsk(false)} />
-      <PinPad title="Enter your PIN" sub={`${title}, ${usd(cents)}`} onFull={(v) => {
-        if (scramble(v) === a.pin) { setAsk(false); confirm(); return; }
-        tries.current += 1;
-        if (tries.current >= 5) { nav.reset({ index: 0, routes: [{ name: 'Auth' }] }); return; }
-        return `Wrong PIN. ${5 - tries.current} ${tries.current === 4 ? 'try' : 'tries'} left`;
-      }} />
-    </View>
-  );
+  if (ask) return <AskPin sub={`${title}, ${usd(cents)}`} onOk={(p) => { setAsk(false); confirm(p); }} onClose={() => setAsk(false)} />;
   if (step === 'done' && tx) {
     const own = sym ? a.holdings[sym]?.shares : 0;
     return (

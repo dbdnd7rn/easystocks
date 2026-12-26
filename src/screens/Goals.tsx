@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { sharesCents, toCents, uid } from '../account';
+import { sharesCents, toCents } from '../account';
 import { group, money } from '../format';
 import { DAY } from '../market';
 import { useNav } from '../nav';
@@ -12,7 +12,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 export const when = (t: number) => `${MON[new Date(t).getMonth()]} ${new Date(t).getFullYear()}`;
 
 export default function Goals() {
-  const nav = useNav(), a = useAccount(), { edit, now, cur, hidden } = useStore();
+  const nav = useNav(), a = useAccount(), { act, now, cur, hidden } = useStore();
   const [making, setMaking] = useState(false);
   const [name, setName] = useState('');
   const [amt, setAmt] = useState('');
@@ -20,7 +20,7 @@ export default function Goals() {
   const total = a.cash + sharesCents(a, now), k = Number(amt.replace(/\D/g, '')), cents = toCents(k), ok = !!name.trim() && cents >= 100 && k <= 1e10;
   const save = () => {
     const by = new Date(); by.setMonth(by.getMonth() + months);
-    edit((x) => ({ ...x, goals: [...x.goals, { id: uid(), name: name.trim().slice(0, 40), cents, by: by.getTime() }] }));
+    void act({ type: 'goal', name, cents, by: by.getTime() });
     cheer(); setMaking(false); setName(''); setAmt('');
   };
   if (making) return (
@@ -41,7 +41,7 @@ export default function Goals() {
         return (
           <View key={g.id} style={{ paddingBottom: 20, marginBottom: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><T size={20} w="m">{g.name}</T><T size={14} color={C.mute}>{`${money(g.cents, cur)} by ${when(g.by)}`}</T></View>
-              <IconBtn name="trash" label="Remove goal" onPress={() => edit((x) => ({ ...x, goals: x.goals.filter((y) => y.id !== g.id) }))} /></View>
+              <IconBtn name="trash" label="Remove goal" onPress={() => void act({ type: 'goalDrop', id: g.id })} /></View>
             <T size={36} w="m" style={{ marginTop: 8, marginBottom: 8 }}>{hidden ? '••' : `${Math.min(100, Math.floor(v * 100))}%`}</T>
             <Bar v={v} />
             <T size={15} color={C.mute} style={{ marginTop: 10 }}>{hidden ? 'Balance hidden' : need === 0 ? 'You reached this goal' : g.by < now ? `The date has passed. ${money(need, cur)} to go` : `${money(need, cur)} to go, about ${money(Math.ceil(need / left), cur)} a month`}</T>

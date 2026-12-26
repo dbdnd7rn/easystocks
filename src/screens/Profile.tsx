@@ -15,9 +15,10 @@ const Toggle = ({ label, icon, v, set }: { label: string; icon: IconName; v: boo
 
 export default function Profile() {
   const nav = useNav(), top = useTop(), a = useAccount();
-  const { cur, setCur, hidden, setHidden, reset, edit, lang, setLanguage, now } = useStore();
-  const [sure, setSure] = useState(false);
+  const { cur, setCur, hidden, setHidden, startDemo, act, online, logOut, remove, lang, setLanguage, now } = useStore();
+  const [sure, setSure] = useState('');
   const [note, setNote] = useState('');
+  const [pass, setPass] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [name, setName] = useState<string | null>(null);
   const on = a.plans.filter((p) => p.on), next = [...on].sort((p, q) => p.next - q.next)[0], done = LESSONS.filter((x) => a.lessons.includes(x)).length;
   const go = (icon: IconName, title: string, sub: string | undefined, f: () => void, last?: boolean) => <Line key={title} left={<Icon name={icon} size={21} />} title={title} sub={sub} mid={Chev} last={last} onPress={f} />;
@@ -25,10 +26,10 @@ export default function Profile() {
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top + 12, paddingBottom: 130 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={st.face}><T size={24} w="m" color={C.white}>{(a.name[0] ?? 'E').toUpperCase()}</T></View>
-        <View style={{ flex: 1 }}><T size={24} w="m" numberOfLines={1} accessibilityRole="header">{a.name}</T><T size={14} color={C.mute}>{a.verified ? 'Demo account, verified' : 'Demo account'}</T></View>
+        <View style={{ flex: 1 }}><T size={24} w="m" numberOfLines={1} accessibilityRole="header">{a.name}</T><T size={14} color={C.mute}>{online ? 'Test account, saved online' : 'Demo account, on this phone only'}</T></View>
         <Link label={name === null ? 'Edit' : 'Cancel'} onPress={() => setName(name === null ? a.name : null)} />
       </View>
-      {name !== null && <View style={{ marginBottom: 6 }}><Field soft label="Your name" value={name} onChangeText={setName} maxLength={30} /><MorphButton label="Save name" disabled={!name.trim()} style={{ marginTop: 10 }} onPress={() => { edit((x) => ({ ...x, name: name.trim() })); setName(null); }} /></View>}
+      {name !== null && <View style={{ marginBottom: 6 }}><Field soft label="Your name" value={name} onChangeText={setName} maxLength={30} /><MorphButton label="Save name" disabled={!name.trim()} style={{ marginTop: 10 }} onPress={() => { void act({ type: 'name', name }); setName(null); }} /></View>}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
         <MorphButton label="Add money" style={{ flex: 1 }} onPress={() => nav.navigate('Amount', { mode: 'add' })} />
         <MorphButton label="Withdraw" disabled={a.cash < 100} style={{ flex: 1 }} onPress={() => nav.navigate('Amount', { mode: 'withdraw' })} />
@@ -58,9 +59,15 @@ export default function Profile() {
         {go('file', 'Terms of use', undefined, () => nav.navigate('Info', { id: 'terms' }))}
         {go('lock', 'Your privacy', undefined, () => nav.navigate('Info', { id: 'privacy' }), true)}</View>
       <View style={st.block}>
-        <Line title={sure ? 'Tap again to replace this account' : 'Load the sample account'} sub={note || 'Clears what you did and starts the demo over'}
-          onPress={() => { if (!sure) { setSure(true); setNote(''); } else { reset(); setSure(false); setNote('Sample account loaded'); } }} />
-        <Line title="Log out" last onPress={() => nav.reset({ index: 0, routes: [{ name: 'Auth' }] })} /></View>
+        {!online && ([['sample', 'Load the sample account', 'Clears what you did and starts the demo over'], ['empty', 'Start with an empty account', 'See what a new customer sees']] as const).map(([k, title, sub]) => (
+          <Line key={k} title={sure === k ? 'Tap again to replace this account' : title} sub={note === k ? 'Done' : sub}
+            onPress={() => { if (sure !== k) { setSure(k); setNote(''); } else { startDemo(k); setSure(''); setNote(k); } }} />))}
+        {online && <Line title="Delete my account" sub="Removes your details and history from the server" onPress={() => { setPass(pass === null ? '' : null); setNote(''); }} />}
+        {online && pass !== null && <View style={{ paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          <Field soft secure label="Type your password to delete it for good" value={pass} onChangeText={setPass} autoCapitalize="none" />
+          {!!note && <T size={14} color={C.down} style={{ marginTop: 8 }}>{note}</T>}
+          <MorphButton label="Delete for good" busy={busy} disabled={!pass} style={{ marginTop: 12 }} onPress={async () => { setBusy(true); const r = await remove(pass); setBusy(false); if (!r.ok) setNote(r.why); }} /></View>}
+        <Line title="Log out" last onPress={logOut} /></View>
     </ScrollView>
   );
 }

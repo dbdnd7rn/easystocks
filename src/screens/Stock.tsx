@@ -16,7 +16,7 @@ const SPOKEN: Record<Range, string> = { '1D': 'today', '1W': 'this week', '1M': 
 export default function StockScreen() {
   const { sym } = useRoute<RouteProp<Routes, 'Stock'>>().params;
   const nav = useNav(), top = useTop(), bottom = useBottom();
-  const { now, cur, toggleWatch } = useStore();
+  const { now, cur, act } = useStore();
   const a = useAccount(), s = stock(sym), h = a.holdings[sym];
   const [r, setR] = useState<Range>('1M');
   const [picked, setPicked] = useState<Point | null>(null);
@@ -35,7 +35,7 @@ export default function StockScreen() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 }}>
         <IconBtn name="back" label="Back" onPress={() => nav.goBack()} />
         <View style={{ flexDirection: 'row', gap: 10 }}><IconBtn name="bell" label="Set a price alert" fill={a.alerts.some((x) => x.sym === sym) ? C.ink : 'none'} onPress={() => nav.navigate('Alerts', { sym })} />
-        <IconBtn name="star" label={watching ? 'Stop watching' : 'Watch'} fill={watching ? C.ink : 'none'} onPress={() => toggleWatch(sym)} /></View>
+        <IconBtn name="star" label={watching ? 'Stop watching' : 'Watch'} fill={watching ? C.ink : 'none'} onPress={() => void act({ type: 'watch', sym })} /></View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
