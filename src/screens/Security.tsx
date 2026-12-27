@@ -10,15 +10,14 @@ import { C } from '../theme';
 import { cheer, Field, Link, MorphButton, Page, Section, T, useFrame } from '../ui';
 
 export default function Security() {
-  const nav = useNav(), { ask, admin, refresh, me, info, now } = useStore(), { w } = useFrame();
+  const nav = useNav(), { ask, refresh, me, info, now } = useStore(), { w } = useFrame();
   const [list, setList] = useState<Phone[] | null>(null), [linking, setLinking] = useState('');
   const load = useCallback(async () => { const r = await ask(api.phones()); if (r.ok) setList(r.sessions); }, [ask]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, []);
   const own = me?.ways.password !== false;
-  const [old, setOld] = useState(''), [pw, setPw] = useState(''), [pass, setPass] = useState(''), [code, setCode] = useState(''), [adm, setAdm] = useState('');
+  const [old, setOld] = useState(''), [pw, setPw] = useState(''), [pass, setPass] = useState(''), [code, setCode] = useState('');
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState<{ at: string; text: string; bad?: boolean }>({ at: '', text: '' });
-  const [taps, setTaps] = useState(0);
   const run = async (at: string, f: () => Promise<string>) => { setBusy(at); setMsg({ at, text: '' }); try { setMsg({ at, text: await f() }); cheer(); } catch (e) { setMsg({ at, text: (e as Error).message, bad: true }); } setBusy(''); };
   const must = async <R extends { ok: true }>(p: Promise<R | { ok: false; why: string; kind: string }>) => { const r = await ask(p); if (!r.ok) throw new Error(r.why); return r; };
   const Said = ({ at }: { at: string }) => (msg.at === at && msg.text ? <T size={14} color={msg.bad ? C.down : C.up} style={{ marginTop: 10 }} accessibilityLiveRegion="polite">{msg.text}</T> : null);
@@ -51,12 +50,6 @@ export default function Security() {
           {!x.here && <Link label="Log out" onPress={() => void ask(api.endPhone(x.id)).then(load)} />}</View>)}
         <Said at="ot" />
         {!!list && list.length > 1 && <MorphButton label="Log out everywhere else" busy={busy === 'ot'} style={{ marginTop: 14 }} onPress={() => void run('ot', async () => { const { ended } = await must(api.others()); void load(); return ended ? `Logged out ${ended} other ${ended === 1 ? 'phone' : 'phones'}.` : 'No other phones were logged in.'; })} />}</View>
-
-      {!admin && <View style={{ marginTop: 40 }}>
-        {taps < 1 ? <Link label="I run EasyStocks" color={C.mute} onPress={() => setTaps(1)} /> : <>
-          <Section title="Admin code" /><Field soft secure label="Code" value={adm} onChangeText={setAdm} autoCapitalize="characters" /><Said at="ad" />
-          <MorphButton label="Turn on admin" busy={busy === 'ad'} disabled={!adm.trim()} style={{ marginTop: 14 }} onPress={() => void run('ad', async () => { await must(api.claim(adm)); setAdm(''); await refresh(); return 'Admin is on. Find it in Profile.'; })} /></>}</View>}
-      {admin && msg.at === 'ad' && <Said at="ad" />}
     </Page>
   );
 }

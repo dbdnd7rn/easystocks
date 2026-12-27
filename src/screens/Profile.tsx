@@ -82,6 +82,7 @@ export default function Profile() {
             : <Field soft secure label="Type your password to delete it for good" value={pass} onChangeText={setPass} autoCapitalize="none" />}
           {!!note && <T size={14} color={C.down} style={{ marginTop: 8 }}>{note}</T>}
           {!(me && !me.ways.password) && <MorphButton label="Delete for good" busy={busy} disabled={!pass} style={{ marginTop: 12 }} onPress={async () => { setBusy(true); const r = await remove(pass); setBusy(false); if (!r.ok) setNote(r.why); }} />}</View>}
+        {!(online && admin) && <Line title="I run EasyStocks" sub="Open the admin section with your code" mid={Chev} onPress={() => nav.navigate('Claim')} />}
         <Line title="Log out" last onPress={logOut} /></View>
     </ScrollView>
   );

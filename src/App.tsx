@@ -15,6 +15,7 @@ import Auth from './screens/Auth';
 import Info from './screens/Info';
 import Admin from './screens/Admin';
 import Person from './screens/Person';
+import Claim from './screens/Claim';
 import Ask from './screens/Ask';
 import Details from './screens/Details';
 import Orders from './screens/Orders';
@@ -70,6 +71,7 @@ function Root() {
                 <Stack.Screen name="Ask" component={Ask} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="Details" component={Details} />
                 <Stack.Screen name="Admin" component={Admin} />
+                <Stack.Screen name="Claim" component={Claim} />
                 <Stack.Screen name="Person" component={Person} />
                 <Stack.Screen name="Orders" component={Orders} />
                 <Stack.Screen name="Security" component={Security} />

@@ -57,7 +57,7 @@ Login and sign up, ID check (demo), PIN, 50 companies and funds, buy and sell fr
 | Setting | What it is |
 |---|---|
 | `DATABASE_URL` | Postgres address |
-| `ADMIN_CODE` | Turns an account into an admin (Profile, Password and phones). Never put it in the code |
+| `ADMIN_CODE` | Turns an account into an admin (Profile, I run EasyStocks). Never put it in the code |
 | `INVITE_CODE` | People need this to create an account. Never put it in the code |
 | `GOOGLE_CLIENT_ID` | Optional. Turns on the Google button on the website |
 | `APPLE_CLIENT_ID` | Optional. Turns on the Apple button on the website (the Services ID) |
