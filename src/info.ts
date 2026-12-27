@@ -1,4 +1,4 @@
-import { FEE, RATE } from './config';
+import { FEE } from './config';
 import { group } from './format';
 /** Every word people read outside the main screens: lessons, glossary, help and rules. */
 export type Quiz = { q: string; options: string[]; right: number; why: string };
@@ -59,7 +59,7 @@ export const INFO: Record<string, Doc> = {
   safety: { title: 'Fees and safety', body: [
     ['Where we are today', 'This is a demo. EasyStocks is not licensed yet, no broker has been signed, and no real money or shares are involved.'],
     ['What you would pay', `The demo charges ${fee} on each buy and each sell, shown before you confirm. Adding and withdrawing money is free. The final fees may change.`],
-    ['Exchange rate', `The demo uses a sample rate of $1 = MK ${group(String(RATE))}. The live app would show the rate from an authorised dealer.`],
+    ['Exchange rate', 'The app shows the real middle rate published each day. A bank or authorised dealer sets its own rate, which is usually worse for you, and the live app would show that one before you confirm.'],
     ['Before real money', 'EasyStocks needs approval from the Reserve Bank of Malawi, an authorised dealer for dollars, and a licensed broker to buy and hold the shares.'],
   ] },
   risk: { title: 'Risks of investing', draft: true, body: [
@@ -81,9 +81,9 @@ export const INFO: Record<string, Doc> = {
     ['Complaints', 'The live service needs a clear complaints process and a named contact. This part is still to be written.'],
   ] },
   privacy: { title: 'Your privacy', draft: true, body: [
-    ['The demo account', 'Its name, settings and pretend trades are saved only on this phone or browser. They are not sent to us.'],
-    ['Test accounts', 'If you create a test account, our server keeps your name, your email or phone number, a scrambled copy of your password and PIN, and your pretend trades. The server is in Germany and is run by a company called Render.'],
-    ['Who can see it', 'The person running the test can see your first name, part of your email or phone number, when you joined, how many trades you made, and any messages you send. They cannot see your password, your PIN or what you own.'],
+    ['The demo account', 'Its name, details, photo, settings and pretend trades are saved only on this phone or browser. They are not sent to us. Questions you type in Ask EasyStocks are answered inside the app and are never sent either.'],
+    ['Test accounts', 'If you create a test account, our server keeps your name, your email or phone number, anything you add under My details, your photo if you choose one, a scrambled copy of your password and PIN, the kind of phone you log in with, and your pretend trades. If you sign in with Google or Apple, they tell us your name, email and an ID number for that account. The server is in Germany and is run by a company called Render.'],
+    ['Who can see it', 'The people running the test can see your first name, district, part of your email or phone number, how and when you joined, when you were last here, how much virtual money you added and withdrew, how many trades you made, and any messages you send. They cannot see your password, your PIN, your photo, your full contact details or what you own.'],
     ['Deleting it', 'Open Profile and choose "Delete my account". Your details and history are removed from our server straight away. This is a short test, so we may also clear all test accounts when it ends.'],
     ['What the live service would need', 'By law we would have to check who you are. That means your name, contact details, an ID document, and where your money comes from.'],
     ['Who would see it', 'Only the companies needed to run your account, such as the broker and the payment provider, and authorities when the law requires it. We would not sell it.'],
@@ -139,7 +139,8 @@ export const FAQ: [string, [string, string][]][] = [
   ]],
   ['Money and fees', [
     ['How do I add money?', 'The plan is Airtel Money, TNM Mpamba and bank transfer. In the demo all three are pretend.'],
-    ['What exchange rate will I get?', 'The live app would show the rate from an authorised dealer before you confirm. The demo uses a sample rate.'],
+    ['How does Ask EasyStocks work?', 'It reads your question and does the sums inside the app, using real past prices. It is not a person and not an outside AI, so it cannot guess or make up a number. It only knows the past, and it does not give advice.'],
+    ['What exchange rate will I get?', 'The live app would show the rate from an authorised dealer before you confirm. This version shows the real middle rate published each day.'],
     ['How long do withdrawals take?', 'In the demo they are instant. In the live app the sale has to settle and the dollars have to be exchanged first. We will publish real times before launch.'],
     ['Do I get dividends?', 'If a company or fund pays them, yes, even on a slice. The demo pays sample dividends four times a year and takes off 30% US tax first.'],
     ['Do I pay tax?', 'The US normally takes 30% of dividends paid to people in countries without a US tax treaty. For tax in Malawi, ask the Malawi Revenue Authority or an accountant.'],

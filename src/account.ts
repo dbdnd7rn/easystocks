@@ -6,7 +6,12 @@ import { DAY, payDays, priceAt, stock, yieldOf } from './market';
 export type Tx = {
   id: string; t: number; kind: 'buy' | 'sell' | 'add' | 'withdraw' | 'dividend';
   cents: number; fee: number; sym?: string; shares?: number; price?: number; method?: string; auto?: boolean; tax?: number;
+  /** Kwacha per dollar when money was added or withdrawn. */
+  rate?: number;
 };
+/** What people tell us about themselves. All of it is optional. */
+export type Me = { full: string; phone: string; email: string; district: string; work: string };
+export const NO_ME: Me = { full: '', phone: '', email: '', district: '', work: '' };
 export type Holding = { shares: number; cost: number };
 export type Plan = { id: string; sym: string; cents: number; every: 'week' | 'month'; next: number; on: boolean };
 export type Alert = { id: string; sym: string; dir: 'above' | 'below'; price: number };
@@ -16,7 +21,7 @@ export type Goal = { id: string; name: string; cents: number; by: number };
 export type Note = { id: string; t: number; title: string; body: string; sym?: string; read: boolean };
 export type Account = {
   name: string; cash: number; holdings: Record<string, Holding>; txs: Tx[]; watch: string[];
-  plans: Plan[]; orders: Order[]; divAt: number; alerts: Alert[]; goals: Goal[]; notes: Note[]; lessons: string[]; verified: boolean; pin: string | null;
+  plans: Plan[]; orders: Order[]; divAt: number; alerts: Alert[]; goals: Goal[]; notes: Note[]; lessons: string[]; verified: boolean; pin: string | null; me: Me; made: number;
 };
 export type Result = { ok: true; account: Account; tx: Tx } | { ok: false; why: string };
 
@@ -25,11 +30,11 @@ export const feeFor = (cents: number) => Math.max(1, Math.round(cents * FEE));
 export const toCents = (mwk: number) => Math.floor((mwk / RATE) * 100 + 1e-9);
 export const toMwk = (cents: number) => Math.round((cents / 100) * RATE);
 export const newAccount = (name: string): Account => ({
-  name, cash: 0, holdings: {}, txs: [], watch: ['VOO'], plans: [], orders: [], divAt: Date.now(), alerts: [], goals: [], notes: [], lessons: [], verified: false, pin: null,
+  name, cash: 0, holdings: {}, txs: [], watch: ['VOO'], plans: [], orders: [], divAt: Date.now(), alerts: [], goals: [], notes: [], lessons: [], verified: false, pin: null, me: NO_ME, made: Date.now(),
 });
 /** Accounts saved by an older version of the app get the new fields. */
 export const upgrade = (a: Partial<Account> | null): Account | null =>
-  a ? { ...newAccount(a.name ?? ''), verified: (a.txs?.length ?? 0) > 0 && a.verified === undefined, ...a } : null;
+  a ? { ...newAccount(a.name ?? ''), verified: (a.txs?.length ?? 0) > 0 && a.verified === undefined, made: a.txs?.length ? a.txs[a.txs.length - 1].t : Date.now(), ...a } : null;
 
 export const holdingCents = (h: Holding, price: number) => Math.round(h.shares * price * 100);
 
@@ -73,12 +78,12 @@ export function sell(a: Account, sym: string, cents: number, all: boolean, t: nu
 
 export function add(a: Account, cents: number, method: string, t: number): Result {
   if (cents < MIN_CENTS) return { ok: false, why: 'Add at least $1.' };
-  return push(a, make(t, { kind: 'add', cents, fee: 0, method }), { cash: a.cash + cents });
+  return push(a, make(t, { kind: 'add', cents, fee: 0, method, rate: RATE }), { cash: a.cash + cents });
 }
 export function withdraw(a: Account, cents: number, method: string, t: number): Result {
   if (cents < MIN_CENTS) return { ok: false, why: 'Withdraw at least $1.' };
   if (cents > a.cash) return { ok: false, why: "That's more than your cash." };
-  return push(a, make(t, { kind: 'withdraw', cents, fee: 0, method }), { cash: a.cash - cents });
+  return push(a, make(t, { kind: 'withdraw', cents, fee: 0, method, rate: RATE }), { cash: a.cash - cents });
 }
 
 export const sharesCents = (a: Account, t: number) =>
@@ -193,7 +198,7 @@ export function grow(startCents: number, monthly: number, years: number, rate: n
 
 /** A lived-in sample account for showing the app. */
 export function sampleAccount(now: number): Account {
-  let a: Account = { ...newAccount(DEMO_NAME), divAt: now - 110 * DAY };
+  let a: Account = { ...newAccount(DEMO_NAME), divAt: now - 110 * DAY, made: now - 102 * DAY, me: { full: 'Chisomo Banda', phone: '', email: '', district: 'Lilongwe', work: 'Teacher' } };
   const go = (r: Result) => { if (r.ok) a = r.account; };
   const at = (d: number) => now - d * DAY;
   go(add(a, 1000, 'Airtel Money', at(102)));

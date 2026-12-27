@@ -1,4 +1,7 @@
-// Runs against a server started with INVITE_CODE=TEST-INVITE, ADMIN_CODE=TEST-ADMIN and a throwaway database: node test.mjs http://localhost:10000
+// Runs against a server started with a throwaway database and INVITE_CODE=TEST-INVITE, ADMIN_CODE=TEST-ADMIN, GOOGLE_CLIENT_ID=test-google,
+// APPLE_CLIENT_ID=test.apple, GOOGLE_KEYS_URL and APPLE_KEYS_URL=http://localhost:10003/keys: node test.mjs http://localhost:10000
+import { createServer } from 'node:http';
+import { generateKeyPairSync, sign } from 'node:crypto';
 const base = process.argv[2] ?? 'http://localhost:10000';
 let bad = 0;
 const ok = (name, c, extra = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', name, c ? '' : extra); };
@@ -112,6 +115,93 @@ ok('delete needs password', (await post('/delete', { password: 'nope' }, rec.tok
 ok('delete', (await post('/delete', { password: 'evenbetter1' }, rec.token)).ok && (await call('GET', '/me', undefined, rec.token)).code === 401 && (await post('/login', { login: who, password: 'evenbetter1' })).code === 401);
 await post('/logout', {}, other.token);
 ok('log out', (await call('GET', '/me', undefined, other.token)).code === 401);
+/* ---------- Google and Apple sign-in, with our own test keys ---------- */
+ip = 20;
+const real = generateKeyPairSync('rsa', { modulusLength: 2048 }), fake = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const keys = createServer((q, r) => r.end(JSON.stringify({ keys: [{ ...real.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' }] }))).listen(10003);
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), sec = () => Math.floor(Date.now() / 1000);
+const tok = async (more = {}, head = {}, k = real.privateKey) => { const nonce = (await call('GET', '/nonce')).nonce; const h = b64({ alg: 'RS256', kid: 'k1', ...head }), b = b64({ iss: 'https://accounts.google.com', aud: 'test-google', sub: `g${who}`, email: `g${who}`, email_verified: true, name: 'Grace Phiri', iat: sec(), exp: sec() + 600, nonce, ...more }); return `${h}.${b}.${sign('RSA-SHA256', Buffer.from(`${h}.${b}`), k).toString('base64url')}`; };
+const social = async (t, more = {}) => post('/social', { provider: 'google', token: t, ...more });
+ok('buttons offered', (await call('GET', '/info')).google === 'test-google');
+ok('google, no account yet', (await social(await tok())).kind === 'new');
+ok('google needs a good invite', (await social(await tok(), { invite: 'nope', agree: true })).code === 403);
+ok('google needs agreement', (await social(await tok(), { invite: 'TEST-INVITE' })).code === 409);
+for (const [n, t] of [['wrong key', await tok({}, {}, fake.privateKey)], ['other app', await tok({ aud: 'someone-else' })], ['other issuer', await tok({ iss: 'https://evil.example' })], ['expired', await tok({ exp: sec() - 900 })], ['made-up nonce', await tok({ nonce: 'abc' })], ['no signature', `${b64({ alg: 'none', kid: 'k1' })}.${b64({ aud: 'test-google' })}.`], ['HS256', await tok({}, { alg: 'HS256' })], ['unknown key', await tok({}, { kid: 'k2' })], ['rubbish', 'a.b.c'], ['nothing', undefined]]) ok(`forged google: ${n}`, (await social(t, { invite: 'TEST-INVITE', agree: true })).code === 401);
+ip = 21;
+const once = await tok(), g = await social(once, { invite: 'TEST-INVITE', agree: true });
+ok('google sign up', g.code === 200 && g.account.name === 'Grace' && g.account.me.email === `g${who}` && !!g.recovery, JSON.stringify(g).slice(0, 200));
+ok('same token twice refused', (await social(once)).code === 401);
+ok('google log in', (await social(await tok())).code === 200);
+ok('no password login on a google account', (await post('/login', { login: `g${who}`, password: '0'.repeat(20) })).code === 401);
+const pwUser = await post('/signup', { name: 'Pw', login: `pw${who}`, password: 'longenough', agree: true, invite: 'TEST-INVITE' });
+ok('email already used', (await social(await tok({ sub: 'thief', email: `pw${who}` }), { invite: 'TEST-INVITE', agree: true })).code === 409 && (await call('GET', '/me', undefined, pwUser.token)).ways.google === false);
+ok('connect needs password', (await post('/connect', { provider: 'google', token: await tok({ sub: `x${who}` }), password: 'wrong' }, pwUser.token)).code === 403);
+ok('connect', (await post('/connect', { provider: 'google', token: await tok({ sub: `x${who}` }), password: 'longenough' }, pwUser.token)).ok && (await call('GET', '/me', undefined, pwUser.token)).ways.google === true);
+ok("can't connect someone else's", (await post('/connect', { provider: 'google', token: await tok(), password: 'longenough' }, pwUser.token)).code === 409);
+const ap = await post('/social', { provider: 'apple', token: await tok({ iss: 'https://appleid.apple.com', aud: 'test.apple', sub: `a${who}`, email: undefined }), invite: 'TEST-INVITE', agree: true, name: 'Aisha' });
+ok('apple, email hidden', ap.code === 200 && ap.account.name === 'Aisha', JSON.stringify(ap).slice(0, 200));
+ok('apple token at the google door', (await social(await tok({ iss: 'https://appleid.apple.com', aud: 'test.apple' }))).code === 401);
+ok('google account sets a password', (await post('/password', { provider: 'google', token: await tok(), password: 'brandnew1' }, g.token)).ok && (await post('/login', { login: `g${who}`, password: 'brandnew1' })).code === 200);
+ok("someone else's google can't delete", (await post('/delete', { provider: 'google', token: await tok({ sub: 'thief' }) }, g.token)).code === 403);
+
+/* ---------- details, photo, phones ---------- */
+ip = 22;
+const P = pwUser.token;
+ok('details', (await act(P, { type: 'me', me: { full: 'Pemba <b> Moyo', phone: '0999 111 222', email: 'P@X.com', district: 'Zomba', work: 'Nurse', cash: 1e9 } })).account?.me.full === 'Pemba b Moyo');
+const meP = await call('GET', '/me', undefined, P);
+ok('only known details kept', Object.keys(meP.account.me).sort().join() === 'district,email,full,phone,work' && meP.account.cash === 0 && /^ES-\d{6}$/.test(meP.id));
+ok('bad district', (await act(P, { type: 'me', me: { district: 'Atlantis' } })).code === 422);
+ok('bad email', (await act(P, { type: 'me', me: { email: 'nope' } })).code === 422);
+const jpg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7), Buffer.from([0xff, 0xd9])]).toString('base64');
+const ph = await post('/photo', { image: jpg(40000) }, P);
+ok('photo', ph.photo > 0 && (await call('GET', '/photo', undefined, P)).image === jpg(40000) && (await call('GET', '/me', undefined, P)).photo === ph.photo);
+for (const [n, im] of [['svg', Buffer.from('<svg onload=alert(1)>'.repeat(20)).toString('base64')], ['too big', jpg(152000)], ['tiny', jpg(4)], ['text', 'hello']]) ok(`photo refused: ${n}`, (await post('/photo', { image: im }, P)).code === 400);
+ok('huge body cut off', await post('/photo', { image: jpg(400000) }, P).then((r) => r.code === 413, () => true));
+ok('big body elsewhere cut off', await post('/message', { text: 'x'.repeat(30000) }, P).then((r) => r.code === 413, () => true));
+ok('photos are private', (await call('GET', '/photo', undefined, g.token)).image === null && (await call('GET', '/photo')).code === 401);
+ok('photo removed', (await post('/photo', { image: null }, P)).photo === null && (await call('GET', '/photo', undefined, P)).image === null);
+const P2 = (await post('/login', { login: `pw${who}`, password: 'longenough' }, undefined, { 'user-agent': 'Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36' })).token;
+const ses = (await call('GET', '/sessions', undefined, P)).sessions, far = ses.find((x) => !x.here);
+ok('phones listed', ses.length === 2 && ses[0].here && far.device === 'Android phone, Chrome', JSON.stringify(ses));
+ok("can't log out a stranger's phone", (await post('/session/end', { id: far.id }, g.token)).ok && (await call('GET', '/me', undefined, P2)).code === 200);
+ok('log out one phone', (await post('/session/end', { id: far.id }, P)).ok && (await call('GET', '/me', undefined, P2)).code === 401);
+await act(P, { type: 'add', cents: 5000, method: 'Airtel Money' }); ok('rate kept with the payment', (await call('GET', '/me', undefined, P)).account.txs[0].rate > 100);
+
+/* ---------- admin section ---------- */
+ip = 23;
+const A = (await post('/signup', { name: 'Chief', login: `chief${who}`, password: 'longenough', agree: true, invite: 'TEST-INVITE' })).token;
+const paths = [['GET', '/admin/invites'], ['POST', '/admin/invite'], ['POST', '/admin/invite/off'], ['GET', '/admin/news'], ['POST', '/admin/news'], ['GET', '/admin/log'], ['POST', '/admin/settings'], ['GET', '/admin/check'], ['POST', '/admin/refresh'], ['POST', '/admin/person'], ['POST', '/admin/logout'], ['POST', '/admin/unlock']];
+for (const [m, p] of paths) ok(`customers can't use ${p}`, (await call(m, p, m === 'POST' ? { user: '1', title: 'x', body: 'x', label: 'x', max: 1, trading: false } : undefined, A)).code === 404 && (await call(m, p, m === 'POST' ? {} : undefined)).code === 401);
+await post('/admin/claim', { code: 'TEST-ADMIN' }, A);
+const inv = await post('/admin/invite', { label: 'Church group', max: 2 }, A);
+ok('invite made', /^EASY\w{8}$/.test(inv.code));
+ok('bad invite sizes', (await post('/admin/invite', { label: 'x', max: 0 }, A)).code === 400 && (await post('/admin/invite', { label: 'x', max: 1.5 }, A)).code === 400 && (await post('/admin/invite', { label: '', max: 1 }, A)).code === 400);
+const pack = await Promise.all([1, 2, 3, 4].map((n) => post('/signup', { name: `N${n}`, login: `n${n}${who}`, password: 'longenough', agree: true, invite: `${inv.code.slice(0, 4)}-${inv.code.slice(4).toLowerCase()}` })));
+ok('4 people race for 2 places', pack.filter((r) => r.code === 200).length === 2, pack.map((r) => r.code).join());
+ok('failed sign-up gives the place back', await (async () => { const i = await post('/admin/invite', { label: 'one', max: 1 }, A); const a = await post('/signup', { name: 'Dup', login: `pw${who}`, password: 'longenough', agree: true, invite: i.code }); const b = await post('/signup', { name: 'New', login: `new${who}`, password: 'longenough', agree: true, invite: i.code }); return a.code === 409 && b.code === 200; })());
+const i3 = await post('/admin/invite', { label: 'off', max: 5 }, A); await post('/admin/invite/off', { code: i3.code, off: true }, A);
+ok('switched-off invite', (await post('/signup', { name: 'Z', login: `z${who}`, password: 'longenough', agree: true, invite: i3.code })).code === 403);
+const list = (await call('GET', '/admin/invites', undefined, A)).invites; ok('invites counted', list.find((x) => x.code === inv.code).used === 2 && list.find((x) => x.code === i3.code).off === true);
+const ppl = (await call('GET', '/admin/people', undefined, A)).people, pid = ppl.find((x) => x.name === 'Pw').id;
+const one = (await post('/admin/person', { user: pid }, A)).person;
+ok('person page', one.added === 5000 && one.district === 'Zomba' && one.weeks.length === 8 && one.ways === 'Password, Google', JSON.stringify(one));
+ok('person page hides private things', !JSON.stringify(one).includes('0999 111') && !JSON.stringify(one).includes(`pw${who}`) && !/holdings|recovery|"pass/.test(JSON.stringify(one)));
+const nw = await post('/admin/news', { title: 'Closed on Friday', body: 'Back on Monday.' }, A);
+ok('announcement reaches people', nw.reached >= 5 && (await call('GET', '/me', undefined, P)).account.notes[0].title === 'Closed on Friday');
+ok('trading paused', (await post('/admin/settings', { trading: false, phone: '+265 999 123 456', email: 'help@example.com' }, A)).trading === false && (await act(P, { type: 'buy', sym: 'AAPL', cents: 100 })).code === 422);
+ok('help contacts are public', (await call('GET', '/info')).phone === '+265 999 123 456');
+ok('trading back', (await post('/admin/settings', { trading: true }, A)).phone === '+265 999 123 456' && (await act(P, { type: 'buy', sym: 'AAPL', cents: 100 })).code === 200);
+ok('sign-ups closed', (await post('/admin/settings', { joining: false }, A)).joining === false && (await post('/signup', { name: 'Late', login: `late${who}`, password: 'longenough', agree: true, invite: 'TEST-INVITE' })).code === 403);
+await post('/admin/settings', { joining: true, phone: '', email: '' }, A);
+ok('bad contact refused', (await post('/admin/settings', { phone: 'call me' }, A)).code === 400);
+const chk = await call('GET', '/admin/check', undefined, A);
+ok('money adds up', chk.wrong.length === 0 && chk.accounts > 5, JSON.stringify(chk.wrong));
+ok('admin logs someone out', (await post('/admin/logout', { user: pid }, A)).ended >= 1 && (await call('GET', '/me', undefined, P)).code === 401);
+const lg = (await call('GET', '/admin/log', undefined, A)).log.map((x) => x.what).join('|');
+ok('everything is written down', ['Church group', 'Closed on Friday', 'Paused buying', 'Logged Pw out'].every((x) => lg.includes(x)), lg.slice(0, 400));
+ok('odd path', (await call('GET', '/__proto__')).code === 404 && (await fetch(`${base}/constructor`)).status === 404);
+const d = await call('GET', '/data'); ok('real data', d.code === 200 && (!d.at || d.series.SP500.v.length >= 840), JSON.stringify(d).slice(0, 100));
+keys.close();
 ip = 9; const many = []; for (let i = 0; i < 22; i++) many.push((await post('/signup', { invite: 'guess' })).code);
 ok('invite guessing is slowed', many.at(-1) === 429);
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

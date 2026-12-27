@@ -2,7 +2,7 @@
   "expo": {
     "name": "EasyStocks",
     "slug": "easystocks",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -39,7 +39,15 @@
           "backgroundColor": "#000000"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EasyStocks uses the photo you pick as your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "backgroundColor": "#000000",
     "description": "Demo app for buying slices of US shares from $1, with virtual money."

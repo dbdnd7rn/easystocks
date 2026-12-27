@@ -2,7 +2,9 @@ import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { api } from '../api';
+import { api, Proof } from '../api';
+import { Social } from '../bits';
+import { SOCIAL } from '../social';
 import { TAGLINE } from '../config';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -14,7 +16,7 @@ const TITLE: Record<Mode, string> = { in: 'Log in', up: 'Create account', forgot
 
 export default function Auth() {
   const nav = useNav(), { w, h } = useFrame(), top = useTop(), bottom = useBottom();
-  const { logIn, signUp, recover, startDemo, resume, resumeMine } = useStore();
+  const { logIn, signUp, recover, startDemo, resume, resumeMine, social, info } = useStore();
   const [mode, setMode] = useState<Mode>(resume ? 'resume' : 'in');
   const [name, setName] = useState('');
   const [id, setId] = useState('');
@@ -81,7 +83,18 @@ export default function Auth() {
     if (r.recovery) { setBusy(''); setSaved(r.recovery); setPw(''); swap('code'); return; }
     open();
   };
-  const swap = (m: Mode) => { if (busy) return; setNote(''); move(form, 0, 140).start(() => { setMode(m); move(form, 1, 300).start(); }); };
+  const withSocial = async (p: Proof) => {
+    if (mode === 'up' && !invite.trim()) return setNote('Enter your invite code first.');
+    if (mode === 'up' && !agree) return setNote('Tick the box to agree before you continue.');
+    setNote(''); setBusy('main');
+    const r = await social({ ...p, name: name.trim() || p.name }, mode === 'up' ? { invite, agree } : undefined);
+    if (!alive.current) return;
+    if (!r.ok) { setBusy(''); if (r.kind === 'new') { setMode('up'); setNote('No account yet for that sign-in. Enter your invite code, tick the box, then press the button again.'); } else setNote(r.why); return; }
+    if (r.recovery) { setBusy(''); setSaved(r.recovery); swap('code', true); return; }
+    open();
+  };
+  const offered = SOCIAL && !!(info.google || info.apple) && (mode === 'in' || mode === 'up');
+  const swap = (m: Mode, sure = false) => { if (busy && !sure) return; setNote(''); move(form, 0, 140).start(() => { setMode(m); move(form, 1, 300).start(); }); };
   const scale = logo.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });
   return (
     <View style={{ flex: 1, backgroundColor: C.paper }}>
@@ -108,9 +121,10 @@ export default function Auth() {
                 </View></Tick></View></>}
             {mode === 'in' && <View style={{ alignItems: 'flex-end', marginTop: 10 }}><Link label="Forgot password" onPress={() => swap('forgot')} /></View>}
             <T size={14} color={note ? C.down : C.mute} style={{ marginTop: 10, marginBottom: 14 }} accessibilityLiveRegion="polite">
-              {note || (slow ? 'Waking the test server. This can take a minute.' : mode === 'up' ? "Virtual money only. Don't reuse your bank or mobile money password." : mode === 'forgot' ? 'You get a new recovery code afterwards.' : mode === 'code' ? 'Write it down or keep it somewhere safe.' : ' ')}
+              {note || (slow ? 'Waking the test server. This can take a minute.' : !info.joining && mode === 'up' ? 'New accounts are closed for now.' : mode === 'up' ? "Virtual money only. Don't reuse your bank or mobile money password." : mode === 'forgot' ? 'You get a new recovery code afterwards.' : mode === 'code' ? 'Write it down or keep it somewhere safe.' : ' ')}
             </T>
             <MorphButton label={{ in: 'Log in', up: 'Create account', forgot: 'Save new password', code: "I've saved it", resume: 'Continue' }[mode]} busy={busy === 'main'} disabled={busy === 'demo'} onPress={() => void submit()} />
+            {offered && busy !== 'main' && <View style={{ marginTop: 12 }}><Social info={info} w={w - 48} onProof={(p) => void withSocial(p)} /></View>}
             {(mode === 'in' || mode === 'resume') && <>
               <View style={st.or}><View style={st.rule} /><T size={14} color={C.mute}>Or</T><View style={st.rule} /></View>
               <MorphButton light label="Try the demo" busy={busy === 'demo'} disabled={busy === 'main'} onPress={demo} />

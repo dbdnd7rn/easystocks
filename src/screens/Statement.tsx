@@ -33,7 +33,7 @@ export default function Statement() {
         <View style={{ opacity: back ? 1 : 0.25 }}><IconBtn name="next" label="Month after" onPress={() => { if (back) { setBack(back - 1); setCopied(''); } }} /></View>
       </View>
       {rows.map(([k, v], i) => <Fact key={k} k={k} v={v} last={i === rows.length - 1} />)}
-      <T size={14} color={C.mute}>{`In kwacha that is ${mwk(s.close.total)} at today's sample rate.`}</T>
+      <T size={14} color={C.mute}>{`In kwacha that is ${mwk(s.close.total)} at today's rate.`}</T>
       {!!copied && <T size={15} w="m" style={{ marginTop: 14 }} accessibilityLiveRegion="polite">{copied}</T>}
       <View style={{ marginTop: 28 }}><Section title="What happened" />
         {!s.txs.length && <Empty title="No activity this month" body="Your balance still moved with share prices." />}

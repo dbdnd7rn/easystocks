@@ -48,6 +48,8 @@ const ICONS = {
   file: 'M7 3.500h7l4 4v13H7zM14 3.500v4h4M10 12h5M10 15.500h5', help: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM9.700 9.500a2.400 2.400 0 1 1 3.500 2.200c-.8.400-1.200.900-1.200 1.800M12 16.500h.01',
   trash: 'M5 7h14M9.500 7V4.500h5V7M7 7l.8 13h8.400L17 7', copy: 'M9 9h10.500v11H9zM15 9V4.500H4.500v11H9', calc: 'M6 3.500h12v17H6zM9 7.500h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   id: 'M3.500 6h17v12.500h-17zM8.500 12.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600zM5.800 15.700c.4-1.200 1.400-1.800 2.700-1.800s2.300.6 2.700 1.800M14 10.500h3.500M14 13.500h3.500',
+  chat: 'M4 5.500h16v11h-9l-4.500 3.500v-3.500H4zM8 9.500h8M8 12.500h5', ticket: 'M3.500 7h17v3.200a1.900 1.900 0 0 0 0 3.600V17h-17v-3.200a1.900 1.900 0 0 0 0-3.600zM14 7v2M14 11v2M14 15v2',
+  sliders: 'M4 7.500h9M17 7.500h3M15 9.700a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM4 16.500h3M11 16.500h9M9 18.700a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400z',
   erase: 'M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5.500-6zM11.500 9.500l5 5M16.500 9.500l-5 5',
 };
 export type IconName = keyof typeof ICONS;
@@ -238,13 +240,15 @@ export function Page({ title, sub, onBack, children, foot, action }: { title: st
       <StatusBar style="light" />
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: foot ? 24 : bottom + 28 }}>
         <View style={{ backgroundColor: C.black, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingTop: top + 8, paddingHorizontal: 20, paddingBottom: 26 }}>
+          <View style={st.column}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label="Back" onPress={onBack} />{action}</View>
           <T size={32} w="m" color={C.white} accessibilityRole="header" style={{ marginTop: 26 }}>{title}</T>
           {!!sub && <T size={15} color={C.muteOnBlack} style={{ marginTop: 6 }}>{sub}</T>}
+          </View>
         </View>
-        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>{children}</View>
+        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}><View style={st.column}>{children}</View></View>
       </ScrollView>
-      {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: C.line }}>{foot}</View>}
+      {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: C.line }}><View style={st.column}>{foot}</View></View>}
     </KeyboardAvoidingView>
   );
 }
@@ -328,6 +332,7 @@ export function PinPad({ title, sub, onFull }: { title: string; sub?: string; on
 }
 
 const st = StyleSheet.create({
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center' }, // only matters in the wide admin pages
   field: { flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: 14, borderWidth: 1.5 },
   input: { flex: 1, minWidth: 0, height: '100%', paddingHorizontal: 15, fontFamily: F.r, fontSize: 16, color: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

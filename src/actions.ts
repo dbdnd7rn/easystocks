@@ -3,7 +3,7 @@
  * and the server uses the same function for real accounts, so both follow one set of rules.
  * Nothing in an action is trusted: the server gets these from the internet.
  */
-import { Account, add, buy, MAX_ALERTS, MAX_ORDERS, Order, nextDate, note, Plan, runDue, sell, Tx, uid, withdraw } from './account';
+import { Account, add, buy, MAX_ALERTS, Me, MAX_ORDERS, Order, nextDate, note, Plan, runDue, sell, Tx, uid, withdraw } from './account';
 import { PAY_METHODS } from './config';
 import { LESSONS } from './info';
 import { priceAt, STOCKS } from './market';
@@ -21,6 +21,7 @@ export type Action =
   | { type: 'watch'; sym: string }
   | { type: 'lesson'; id: string }
   | { type: 'name'; name: string }
+  | { type: 'me'; me: Me }
   | { type: 'read' }
   | { type: 'verify' };
 export type Outcome = { ok: true; account: Account; tx?: Tx } | { ok: false; why: string };
@@ -33,7 +34,9 @@ const yes = (account: Account): Outcome => ({ ok: true, account });
 const amount = (c: unknown): c is number => typeof c === 'number' && Number.isSafeInteger(c) && c > 0 && c <= MAX;
 const SYMS = new Set(STOCKS.map((s) => s.sym));
 const known = (s: unknown): s is string => typeof s === 'string' && SYMS.has(s);
-export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) : '');
+const cleanText = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+export const cleanName = (s: unknown) => cleanText(s, 40);
+export const DISTRICTS = ['Balaka', 'Blantyre', 'Chikwawa', 'Chiradzulu', 'Chitipa', 'Dedza', 'Dowa', 'Karonga', 'Kasungu', 'Likoma', 'Lilongwe', 'Machinga', 'Mangochi', 'Mchinji', 'Mulanje', 'Mwanza', 'Mzimba', 'Neno', 'Nkhata Bay', 'Nkhotakota', 'Nsanje', 'Ntcheu', 'Ntchisi', 'Phalombe', 'Rumphi', 'Salima', 'Thyolo', 'Zomba', 'Outside Malawi'];
 
 export function apply(a: Account, x: Action, t: number): Outcome {
   switch (x?.type) {
@@ -80,6 +83,13 @@ export function apply(a: Account, x: Action, t: number): Outcome {
     case 'watch': return known(x.sym) ? yes({ ...a, watch: a.watch.includes(x.sym) ? a.watch.filter((s) => s !== x.sym) : [...a.watch, x.sym] }) : no('Unknown share.');
     case 'lesson': return LESSONS.includes(x.id) ? yes(a.lessons.includes(x.id) ? a : { ...a, lessons: [...a.lessons, x.id] }) : no('Unknown lesson.');
     case 'name': { const name = cleanName(x.name); return name ? yes({ ...a, name }) : no('Enter a name.'); }
+    case 'me': {
+      const m = (x.me ?? {}) as Partial<Record<keyof Me, unknown>>, email = cleanText(m.email, 120).toLowerCase(), phone = cleanText(m.phone, 20), district = cleanText(m.district, 30);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return no("That email doesn't look right.");
+      if (phone && (!/^[+\d\s()-]+$/.test(phone) || phone.replace(/\D/g, '').length < 9)) return no("That phone number doesn't look right.");
+      if (district && !DISTRICTS.includes(district)) return no('Pick a district from the list.');
+      return yes({ ...a, me: { full: cleanText(m.full, 60), phone, email, district, work: cleanText(m.work, 60) } });
+    }
     case 'read': return yes({ ...a, notes: a.notes.map((n) => (n.read ? n : { ...n, read: true })) });
     case 'verify': return yes(a.verified ? a : note({ ...a, verified: true }, t, 'Identity verified', 'You can now withdraw money. This was a demo check, so no ID was collected.'));
     default: return no('Unknown action.');

@@ -15,6 +15,9 @@ export type Routes = {
   Orders: { sym?: string };
   Support: { user?: string; name?: string };
   Admin: undefined;
+  Person: { user: string; name: string };
+  Ask: { q?: string };
+  Details: undefined;
   Security: undefined;
   Goals: undefined;
   Grow: undefined;

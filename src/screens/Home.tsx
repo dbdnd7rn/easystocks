@@ -80,6 +80,10 @@ export default function Home({ intro, go }: { intro: boolean; go: (t: Tab, searc
           </View>
 
           <Animated.View style={[{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 130 }, rise(3, 40)]}>
+            <Pressable accessibilityRole="button" onPress={() => { tap(); nav.navigate('Ask', {}); }} style={({ pressed }) => [st.ask, pressed && { opacity: 0.6 }]}>
+              <View style={st.askDot}><Icon name="calc" size={19} color={C.white} /></View>
+              <View style={{ flex: 1, minWidth: 0 }}><T w="m">Ask EasyStocks</T><T size={13.5} color={C.mute} numberOfLines={1}>What if I had invested 5 years ago?</T></View>{Chev}
+            </Pressable>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 26 }}>
               {QUICK.map(([icon, label, to]) => (
                 <Pressable key={label} accessibilityRole="button" accessibilityLabel={tr(label)} onPress={() => { tap(); nav.navigate(to as 'Goals'); }} style={({ pressed }) => ({ alignItems: 'center', width: '24%', opacity: pressed ? 0.55 : 1 })}>
@@ -125,6 +129,8 @@ const st = StyleSheet.create({
   head: { backgroundColor: C.black, paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   new: { position: 'absolute', right: 1, top: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.downOnBlack, borderWidth: 2, borderColor: C.black },
+  ask: { flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 32, borderWidth: 1.5, borderColor: C.black, paddingVertical: 9, paddingLeft: 9, paddingRight: 18, marginBottom: 24 },
+  askDot: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.black, alignItems: 'center', justifyContent: 'center' },
   quick: { width: 58, height: 58, borderRadius: 20, backgroundColor: C.paper, alignItems: 'center', justifyContent: 'center' },
   todo: { backgroundColor: C.paper, borderRadius: 20, padding: 18, marginBottom: 26 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.black, alignItems: 'center', justifyContent: 'center' },

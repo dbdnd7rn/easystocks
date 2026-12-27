@@ -30,3 +30,4 @@ services:
         sync: false
       - key: ADMIN_CODE
         sync: false
+      # Optional: GOOGLE_CLIENT_ID and APPLE_CLIENT_ID turn on those sign-in buttons

@@ -14,6 +14,9 @@ import Amount from './screens/Amount';
 import Auth from './screens/Auth';
 import Info from './screens/Info';
 import Admin from './screens/Admin';
+import Person from './screens/Person';
+import Ask from './screens/Ask';
+import Details from './screens/Details';
 import Orders from './screens/Orders';
 import Security from './screens/Security';
 import Support from './screens/Support';
@@ -43,7 +46,7 @@ const Stack = createNativeStackNavigator<Routes>();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.white } };
 
 function Root() {
-  const { ready, kicked, problem, locked, unlock, touch, account } = useStore(), top = useTop();
+  const { ready, kicked, problem, locked, unlock, touch, account, wide } = useStore(), top = useTop();
   useEffect(() => { if (kicked && navRef.isReady()) navRef.reset({ index: 0, routes: [{ name: 'Auth' }] }); }, [kicked]);
   const [fonts, fontError] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold });
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -52,7 +55,7 @@ function Root() {
   // On a computer the app sits in a phone-sized column.
   return (
     <View style={{ flex: 1, backgroundColor: NATIVE ? C.black : '#D9D6D1', alignItems: 'center', justifyContent: 'center' }}>
-      <View style={[{ flex: 1, width: '100%', backgroundColor: C.black, overflow: 'hidden' }, !NATIVE && { maxWidth: 440 }]}
+      <View style={[{ flex: 1, width: '100%', backgroundColor: C.black, overflow: 'hidden' }, !NATIVE && { maxWidth: wide ? 1120 : 440 }]}
         onStartShouldSetResponderCapture={() => { touch(); return false; }}
         onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setSize((s) => (s && s.w === w && s.h === h ? s : { w, h })); }}>
         {go && size && (
@@ -64,7 +67,10 @@ function Root() {
                 <Stack.Screen name="Stock" component={StockScreen} />
                 <Stack.Screen name="Amount" component={Amount} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="Info" component={Info} />
+                <Stack.Screen name="Ask" component={Ask} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="Details" component={Details} />
                 <Stack.Screen name="Admin" component={Admin} />
+                <Stack.Screen name="Person" component={Person} />
                 <Stack.Screen name="Orders" component={Orders} />
                 <Stack.Screen name="Security" component={Security} />
                 <Stack.Screen name="Support" component={Support} />

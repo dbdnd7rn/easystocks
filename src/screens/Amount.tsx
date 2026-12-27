@@ -49,7 +49,7 @@ export default function Amount() {
   const hint = problem || (cents ? (mode === 'buy' ? `You get about ${shares(quoteBuy(cents, p).shares)} shares` : mode === 'sell' ? `You get ${usd(cents - fee)} after the fee` : `${money(cents, cur === 'USD' ? 'MWK' : 'USD')}`) : have);
 
   const chips: [string, () => void][] = mode === 'buy' || mode === 'add'
-    ? (cur === 'USD' ? [1, 5, 10, 50] : mode === 'add' ? [5000, 10000, 50000] : [1750, 5000, 10000]).map((n) => [cur === 'USD' ? `$${n}` : `MK ${group(String(n))}`, () => put(String(n))])
+    ? (cur === 'USD' ? [1, 5, 10, 50] : mode === 'add' ? [5000, 10000, 50000] : [2000, 5000, 10000]).map((n) => [cur === 'USD' ? `$${n}` : `MK ${group(String(n))}`, () => put(String(n))])
     : [['25%', 0.25], ['50%', 0.5], ['All', 1]].map(([l, f]) => [l as string, () => {
       const c = Math.floor(max * (f as number));
       setExact(c); setAll(f === 1); setRaw(cur === 'USD' ? (c / 100).toFixed(2) : String(toMwk(c)));
@@ -163,7 +163,7 @@ export default function Amount() {
               <T size={14} color={C.mute} style={{ marginBottom: 10 }}>{mode === 'add' ? 'Pay with' : 'Send to'}</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{PAY_METHODS.map((m) => <Pill key={m} label={m} on={m === method} onPress={() => setMethod(m)} />)}</View>
               <Fact k={mode === 'add' ? 'You pay' : 'You receive'} v={paid} />
-              <Fact k="Exchange rate" v={`$1 = MK ${group(String(RATE))}`} />
+              <Fact k="Exchange rate" v={`$1 = MK ${group(RATE.toFixed(2))}`} />
               <Fact k={mode === 'add' ? 'You get' : 'Leaves your cash'} v={usd(cents)} last />
             </> : <>
               <Fact k={mode === 'buy' ? 'You pay' : 'You sell'} v={`${usd(cents)} (${mwk(cents)})`} />
@@ -172,7 +172,7 @@ export default function Amount() {
               <Fact k="You get" v={mode === 'buy' ? `${shares(quoteBuy(cents, p).shares)} shares` : usd(cents - fee)} last />
             </>}
             <T size={13} color={err ? C.down : C.mute} style={{ marginTop: 6, marginBottom: 16 }}>
-              {err || (cashMode ? 'Virtual money. No real payment is made, and the rate is a sample.' : 'Virtual money. Shares can fall as well as rise, and the price may move slightly before you confirm.')}
+              {err || (cashMode ? 'Virtual money. No real payment is made, and a bank would give a different rate.' : 'Virtual money. Shares can fall as well as rise, and the price may move slightly before you confirm.')}
             </T>
             <MorphButton label={tr(`${verb} {x}`, usd(cents))} busy={busy} onPress={() => (a.pin ? setAsk(true) : confirm())} />
           </ScrollView>

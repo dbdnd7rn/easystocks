@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { day, usd } from '../format';
+import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Face, Social } from '../bits';
+import { RATE } from '../config';
+import { day, group, usd } from '../format';
+import { usMarket } from '../market';
+import { real } from '../real';
 import { LESSONS } from '../info';
 import { tr } from '../lang';
 import { useNav } from '../nav';
 import { useAccount, useStore } from '../store';
 import { C } from '../theme';
-import { Chev, Field, IconName, Line, Link, MorphButton, Pill, Section, T, useTop, Icon } from '../ui';
+import { Chev, Field, IconName, Line, Link, MorphButton, Pill, Section, T, useTop, Icon, useFrame, Fact } from '../ui';
 
 const Toggle = ({ label, icon, v, set }: { label: string; icon: IconName; v: boolean; set: (b: boolean) => void }) => (
   <View style={st.row}><Icon name={icon} size={21} /><T w="m" style={{ flex: 1 }}>{label}</T>
@@ -15,21 +19,20 @@ const Toggle = ({ label, icon, v, set }: { label: string; icon: IconName; v: boo
 
 export default function Profile() {
   const nav = useNav(), top = useTop(), a = useAccount();
-  const { cur, setCur, hidden, setHidden, startDemo, act, online, admin, unread, logOut, remove, lang, setLanguage, now } = useStore();
+  const { cur, setCur, hidden, setHidden, startDemo, act, online, admin, unread, logOut, remove, lang, setLanguage, now, photo, me, info } = useStore(), { w } = useFrame();
   const [sure, setSure] = useState('');
   const [note, setNote] = useState('');
   const [pass, setPass] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const [name, setName] = useState<string | null>(null);
+  const us = usMarket(now), filled = Object.values(a.me).filter(Boolean).length;
   const on = a.plans.filter((p) => p.on), next = [...on].sort((p, q) => p.next - q.next)[0], done = LESSONS.filter((x) => a.lessons.includes(x)).length;
   const go = (icon: IconName, title: string, sub: string | undefined, f: () => void, last?: boolean) => <Line key={title} left={<Icon name={icon} size={21} />} title={title} sub={sub} mid={Chev} last={last} onPress={f} />;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top + 12, paddingBottom: 130 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={st.face}><T size={24} w="m" color={C.white}>{(a.name[0] ?? 'E').toUpperCase()}</T></View>
-        <View style={{ flex: 1 }}><T size={24} w="m" numberOfLines={1} accessibilityRole="header">{a.name}</T><T size={14} color={C.mute}>{online ? 'Test account, saved online' : 'Demo account, on this phone only'}</T></View>
-        <Link label={name === null ? 'Edit' : 'Cancel'} onPress={() => setName(name === null ? a.name : null)} />
+        <Face name={a.name} uri={photo} onPress={() => nav.navigate('Details')} />
+        <View style={{ flex: 1 }}><T size={24} w="m" numberOfLines={1} accessibilityRole="header">{a.name}</T><T size={14} color={C.mute}>{online ? (me ? `${me.id}, since ${day(me.joined, now).replace(/^[TY](?=oday|esterday)/, (x) => x.toLowerCase())}` : 'Test account, saved online') : 'Demo account, on this phone only'}</T></View>
+        <Link label="Edit" onPress={() => nav.navigate('Details')} />
       </View>
-      {name !== null && <View style={{ marginBottom: 6 }}><Field soft label="Your name" value={name} onChangeText={setName} maxLength={30} /><MorphButton label="Save name" disabled={!name.trim()} style={{ marginTop: 10 }} onPress={() => { void act({ type: 'name', name }); setName(null); }} /></View>}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
         <MorphButton label="Add money" style={{ flex: 1 }} onPress={() => nav.navigate('Amount', { mode: 'add' })} />
         <MorphButton label="Withdraw" disabled={a.cash < 100} style={{ flex: 1 }} onPress={() => nav.navigate('Amount', { mode: 'withdraw' })} />
@@ -37,12 +40,19 @@ export default function Profile() {
       <T size={14} color={C.mute} style={{ marginTop: 10 }}>{hidden ? 'Cash hidden' : `${usd(a.cash)} cash available`}</T>
 
       <View style={st.block}><Section title="Account" />
+        {go('person', 'My details', filled === 5 ? [a.me.work, a.me.district].join(', ') : `${filled} of 5 filled in`, () => nav.navigate('Details'))}
         {go('id', 'Verify your identity', a.verified ? 'Done' : 'Needed before you withdraw', () => nav.navigate('Verify'))}
         {go('lock', 'PIN lock', a.pin ? 'On. Asked to open the app and to move money' : 'Off', () => nav.navigate('Pin'))}
-        {online && go('shield', 'Password and phones', 'Change your password or recovery code', () => nav.navigate('Security'))}
-        {admin && go('person', 'Admin', unread ? `${unread} new ${unread === 1 ? 'message' : 'messages'}` : 'People, messages and numbers', () => nav.navigate('Admin'))}
+        {online && go('shield', 'Password and phones', 'See where you are logged in', () => nav.navigate('Security'))}
+        {admin && go('pie', 'Admin', unread ? `${unread} new ${unread === 1 ? 'message' : 'messages'}` : 'People, messages and numbers', () => nav.navigate('Admin'))}
         {go('bell', 'Notifications', a.notes.some((n) => !n.read) ? 'You have new ones' : undefined, () => nav.navigate('Notes'), true)}</View>
+      <View style={st.block}><Section title="Real numbers today" />
+        <Fact k="Exchange rate" v={`$1 = MK ${group(RATE.toFixed(2))}`} />
+        <Fact k="Rate from" v={real.rate ? day(real.rate.at, now) : 'Last saved copy'} />
+        <Fact k="US share market" v={us.open ? `Open until ${us.closes}` : `Opens ${us.today ? 'today' : us.day} ${us.opens}`} last />
+        <View style={{ alignItems: 'flex-start' }}><Link label="Rates By Exchange Rate API" color={C.mute} onPress={() => void Linking.openURL('https://www.exchangerate-api.com')} /></View></View>
       <View style={st.block}><Section title="Your money" />
+        {go('calc', 'Ask EasyStocks', 'What would my money have become?', () => nav.navigate('Ask', {}))}
         {go('repeat', 'Auto-buy', next ? `${on.length} running, next ${day(next.next, now)}` : 'Buy every week or month', () => nav.navigate('Plans', {}))}
         {go('target', 'Goals', a.goals.length ? a.goals.map((g) => g.name).join(', ') : 'Save for something', () => nav.navigate('Goals'))}
         {go('target', 'Waiting orders', a.orders.length ? `${a.orders.length} waiting for a price` : 'None', () => nav.navigate('Orders', {}))}
@@ -68,15 +78,15 @@ export default function Profile() {
             onPress={() => { if (sure !== k) { setSure(k); setNote(''); } else { startDemo(k); setSure(''); setNote(k); } }} />))}
         {online && <Line title="Delete my account" sub="Removes your details and history from the server" onPress={() => { setPass(pass === null ? '' : null); setNote(''); }} />}
         {online && pass !== null && <View style={{ paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          <Field soft secure label="Type your password to delete it for good" value={pass} onChangeText={setPass} autoCapitalize="none" />
+          {me && !me.ways.password ? <><T style={{ marginVertical: 12 }}>Sign in once more to delete it for good.</T><Social info={info} w={w - 40} only={me.ways} onProof={(p) => void remove(p).then((r) => { if (!r.ok) setNote(r.why); })} /></>
+            : <Field soft secure label="Type your password to delete it for good" value={pass} onChangeText={setPass} autoCapitalize="none" />}
           {!!note && <T size={14} color={C.down} style={{ marginTop: 8 }}>{note}</T>}
-          <MorphButton label="Delete for good" busy={busy} disabled={!pass} style={{ marginTop: 12 }} onPress={async () => { setBusy(true); const r = await remove(pass); setBusy(false); if (!r.ok) setNote(r.why); }} /></View>}
+          {!(me && !me.ways.password) && <MorphButton label="Delete for good" busy={busy} disabled={!pass} style={{ marginTop: 12 }} onPress={async () => { setBusy(true); const r = await remove(pass); setBusy(false); if (!r.ok) setNote(r.why); }} />}</View>}
         <Line title="Log out" last onPress={logOut} /></View>
     </ScrollView>
   );
 }
 const st = StyleSheet.create({
-  face: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.black, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderBottomWidth: 1, borderBottomColor: C.line },
   block: { marginTop: 30 },
 });

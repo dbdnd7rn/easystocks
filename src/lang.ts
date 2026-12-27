@@ -19,6 +19,7 @@ const NY: Record<string, string> = {
   'Auto-buy': 'Gulani zokha', Goals: 'Zolinga', Insights: 'Kusanthula', Learn: 'Phunzirani',
   'Finish setting up': 'Malizani kukonza akaunti', 'Verify your identity': 'Tsimikizani kuti ndinu ndani', 'Buy your first share': 'Gulani gawo lanu loyamba',
   'Demo with virtual money and sample prices': 'Zoyeserera: ndalama ndi mitengo si zenizeni',
+  'Ask EasyStocks': 'Funsani EasyStocks', 'My details': 'Zambiri zanga', 'Save changes': 'Sungani zosintha',
   // market
   'Biggest moves today': 'Zosintha kwambiri lero', All: 'Zonse', Watching: 'Zomwe mukuyang\'anira', Funds: 'Thumba la magawo', Tech: 'Zaumisiri', 'Food and drink': 'Zakudya ndi zakumwa',
   Everyday: 'Za tsiku ndi tsiku', Fun: 'Zosangalatsa', Cars: 'Magalimoto', Money: 'Ndalama', Health: 'Zaumoyo', 'Energy and industry': 'Mphamvu ndi mafakitale', Travel: 'Maulendo', 'Outside the US': 'Kunja kwa America',
@@ -35,7 +36,7 @@ const NY: Record<string, string> = {
   'Not enough cash for this': 'Ndalama zanu sizikwanira', 'You own a slice of {x}': 'Tsopano muli ndi gawo la {x}',
   'Virtual money. Nothing real was moved.': 'Ndalama zoyeserera. Palibe ndalama zenizeni zomwe zayenda.',
   'Virtual money. Shares can fall as well as rise, and the price may move slightly before you confirm.': 'Ndalama zoyeserera. Mtengo wa magawo ukhoza kutsika kapena kukwera, ndipo ukhoza kusintha pang\'ono musanatsimikize.',
-  'Virtual money. No real payment is made, and the rate is a sample.': 'Ndalama zoyeserera. Palibe malipiro enieni, ndipo mtengo wosinthira ndi wachitsanzo.',
+  "Virtual money. No real payment is made, and a bank would give a different rate.": 'Ndalama zoyeserera. Palibe malipiro enieni, ndipo mtengo wosinthira wa ku banki udzasiyana.',
   'Enter your PIN': 'Lembani PIN yanu',
   // activity
   Shares: 'Magawo', Today: 'Lero', Yesterday: 'Dzulo', 'Added money': 'Mwaika ndalama', Withdrew: 'Mwatulutsa ndalama', 'Bought {x}': 'Mwagula {x}', 'Sold {x}': 'Mwagulitsa {x}', 'Nothing here yet': 'Palibe chilichonse pano',

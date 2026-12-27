@@ -3,10 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { holdingCents } from '../account';
-import { clock, day, money, pct, price, shares } from '../format';
+import { clock, day, group, money, pct, price, shares } from '../format';
 import { tr } from '../lang';
 import { dayChange, history, Point, priceAt, Range, RANGES, stock, STOCKS, swings, yieldOf } from '../market';
 import { Routes, useNav } from '../nav';
+import { at, final, first, monthName, real, REAL_SYMS } from '../real';
 import { useAccount, useStore } from '../store';
 import { C } from '../theme';
 import { Chart, Chev, Fact, IconBtn, Line, MorphButton, Pill, Section, T, Tile, useBottom, useTop } from '../ui';
@@ -28,6 +29,8 @@ export default function StockScreen() {
   const year = useMemo(() => history(sym, '1Y', Date.now(), 200).map((x) => x.v), [sym]);
   const fund = s.sector === 'Funds', plans = a.plans.filter((x) => x.sym === sym).length, orders = a.orders.filter((x) => x.sym === sym).length, trades = a.txs.filter((x) => x.sym === sym && x.kind !== 'dividend').slice(0, 4);
   const like = STOCKS.filter((x) => x.sector === s.sector && x.sym !== sym).slice(0, 3);
+  const past = real.series[sym === 'VOO' ? 'SP500' : sym === 'GLD' ? 'GOLD' : sym];
+  const since = (m: number) => { if (!past || final(past) - m < first(past)) return null; return (past.last?.c ?? past.v[past.v.length - 1]) / at(past, final(past) - m) - 1; };
   const watching = a.watch.includes(sym);
   return (
     <View style={{ flex: 1, backgroundColor: C.white, paddingTop: top + 8 }}>
@@ -60,10 +63,14 @@ export default function StockScreen() {
             <Fact k={fund ? 'Run by' : 'Head office'} v={s.home} /><Fact k="Started" v={String(s.since)} />
             <Fact k="Price swings" v={swings(s)} />
             <Fact k="Dividend, sample" v={yieldOf(sym) ? `${(yieldOf(sym) * 100).toFixed(1)}% a year, before tax` : s.country === 'US' || fund ? 'None' : 'Not in the demo'} />
-            <Fact k="Lowest this year" v={price(Math.min(...year))} />
-            <Fact k="Highest this year" v={price(Math.max(...year))} />
+            <Fact k={past?.last ? 'Lowest this year, practice' : 'Lowest this year'} v={price(Math.min(...year))} />
+            <Fact k={past?.last ? 'Highest this year, practice' : 'Highest this year'} v={price(Math.max(...year))} />
             <Fact k="Smallest order" v="$1" last />
           </View>
+          {past && <View style={{ marginTop: 28 }}><Section title={sym === 'VOO' ? 'Real history: S&P 500' : sym === 'GLD' ? 'Real history: gold' : 'Real history'} />
+            {past.last ? <Fact k={`Real closing price, ${day(Date.parse(`${past.last.d}T12:00:00Z`), now)}`} v={price(past.last.c)} /> : <Fact k={`${sym === 'GLD' ? 'Gold, one ounce' : 'Index level'}, ${monthName(final(past))}`} v={sym === 'GLD' ? price(past.v[past.v.length - 1]) : group(String(Math.round(past.v[past.v.length - 1])))} />}
+            {([['1 year', 12], ['5 years', 60], ['10 years', 120]] as const).map(([k, m]) => { const x = since(m); return x === null ? null : <Fact key={k} k={`Change in ${k}`} v={pct(x)} color={x < 0 ? C.down : C.up} />; })}
+            <Line title="What if I had bought it?" sub="See how your money would have moved" mid={Chev} last onPress={() => nav.navigate('Ask', { q: `${cur === 'MWK' ? 'MK 50,000' : '$100'} in ${sym === 'VOO' ? 'the S&P 500' : sym === 'GLD' ? 'gold' : s.name} ${since(60) === null ? '3' : '5'} years ago` })} /></View>}
           <View style={{ marginTop: 20 }}>
             <Line title="Buy automatically" sub={plans ? `${plans} running` : 'Every week or month'} mid={Chev} onPress={() => nav.navigate('Plans', plans ? {} : { sym })} />
             <Line title="Wait for a price" sub={orders ? `${orders} waiting` : 'Buy or sell when it gets there'} mid={Chev} onPress={() => nav.navigate('Orders', { sym })} />
@@ -73,7 +80,7 @@ export default function StockScreen() {
             {trades.map((x, i) => <Line key={x.id} title={x.kind === 'buy' ? 'Bought' : 'Sold'} sub={`${day(x.t, now)}, ${shares(x.shares!)} at ${price(x.price!)}`} right={money(x.cents, cur)} last={i === trades.length - 1} onPress={() => nav.push('Receipt', { id: x.id })} />)}</View>}
           <View style={{ marginTop: 28 }}><Section title="Similar" />
             {like.map((x, i) => { const d = dayChange(x.sym, now); return <Line key={x.sym} left={<Tile sym={x.sym} />} title={x.name} sub={x.sector} right={price(priceAt(x.sym, now))} rsub={pct(d)} rsubColor={d < 0 ? C.down : C.up} last={i === like.length - 1} onPress={() => nav.push('Stock', { sym: x.sym })} />; })}</View>
-          <T size={13} color={C.mute} style={{ marginTop: 10 }}>Sample prices, not live. Shares can fall as well as rise.</T>
+          <T size={13} color={C.mute} style={{ marginTop: 10 }}>{sym in REAL_SYMS ? 'The big price is for practice. It started from the real closing price and now moves by itself. Shares can fall as well as rise.' : 'Sample prices, not live. Shares can fall as well as rise.'}</T>
         </View>
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: C.line }}>
